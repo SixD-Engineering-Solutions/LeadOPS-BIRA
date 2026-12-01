@@ -64,7 +64,7 @@ describe('Activity log', () => {
     expect(projLog[0].summary).toContain(`marking ${prop.proposalNumber} Won`)
 
     const inv = (await api<{ invoice: { id: string } }>('/invoices', { method: 'POST', token: admin, body: { projectId: project.id, amount: 100000 } })).body.invoice
-    const paid = await api<{ invoice: { payments: { id: string }[] } }>(`/invoices/${inv.id}/payments`, { method: 'POST', token: admin, body: { amountReceived: 40000 } })
+    const paid = await api<{ invoice: { payments: { id: string }[] } }>(`/invoices/${inv.id}/payments`, { method: 'POST', token: admin, body: { amountReceived: 40000, nextPaymentDate: "2099-01-01" } })
     await api(`/invoices/${inv.id}/payments/${paid.body.invoice.payments[0].id}`, { method: 'DELETE', token: admin })
     const invLog = await entriesFor(inv.id)
     expect(invLog.map(e => e.action)).toEqual(['created', 'payment', 'payment voided'])

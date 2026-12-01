@@ -9,7 +9,7 @@ import { prisma } from '../prisma'
 // change — a log that can't be written is reported, not raised.
 
 export type Entity = 'lead' | 'proposal' | 'project' | 'invoice' | 'task' | 'team' | 'tracker'
-export type Action = 'created' | 'updated' | 'deleted' | 'payment' | 'payment voided'
+export type Action = 'created' | 'updated' | 'deleted' | 'payment' | 'payment voided' | 'payment missed'
 type Value = string | null
 export type Snapshot = Record<string, Value>
 type Change = { field: string; from: Value; to: Value }

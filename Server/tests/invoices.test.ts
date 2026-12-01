@@ -37,7 +37,7 @@ describe('Invoice correctness (Phase 2, Decimal precision)', () => {
     const invoiceId = created.body.invoice.id
 
     // partial payment -> Partially Paid
-    const pay1 = await api<{ invoice: Invoice }>(`/invoices/${invoiceId}/payments`, { method: 'POST', token: admin, body: { amountReceived: 6000.25 } })
+    const pay1 = await api<{ invoice: Invoice }>(`/invoices/${invoiceId}/payments`, { method: 'POST', token: admin, body: { amountReceived: 6000.25, nextPaymentDate: "2099-01-01" } })
     expect(pay1.status).toBe(201)
     expect(pay1.body.invoice.status).toBe('Partially Paid')
     expect(typeof pay1.body.invoice.payments[0].amountReceived).toBe('number') // Decimal must serialize as a number, not a string

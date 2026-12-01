@@ -102,8 +102,22 @@ export const PROJECT_STATUSES = ['Not Started', 'In Progress', 'On Hold', 'Compl
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number]
 export const BILLING_STAGES = ['Not Started', 'Advance Received', 'Partial Billing', 'Final Billing', 'Fully Billed'] as const
 export type BillingStage = (typeof BILLING_STAGES)[number]
+/** One submission of a milestone-billed project; submitting it raises its invoice. */
+export type ProjectMilestone = {
+  id: string
+  name: string
+  amount: number
+  expectedDate: string | null
+  sortOrder: number
+  submittedAt: string | null
+  invoiceId: string | null
+  invoice?: { id: string; invoiceNumber: string; status: string } | null
+}
 export type Project = {
   id: string
+  /** 'single' = billed once when completed; 'milestones' = an invoice per submitted milestone. */
+  billingMode?: 'single' | 'milestones'
+  milestones?: ProjectMilestone[]
   workOrderNo: string
   proposalId: string | null
   /** The proposal it was won from; its value is the order value invoices can't exceed. */
@@ -161,8 +175,13 @@ export type Invoice = {
   amount: number
   invoiceDate: string | null
   dueDate: string | null
+  nextPaymentDate: string | null
   status: string
+  /** Set when this invoice was raised by submitting a project milestone. */
+  milestone?: { id: string; name: string; sortOrder: number } | null
   payments: Payment[]
+  /** Why earlier due dates were missed — one entry each time Accounts explained a late payment. */
+  delays?: { id: string; missedDate: string; reason: string; newDate: string; createdAt: string; recordedByUser?: { id: string; userName: string | null; email: string } }[]
   createdAt: string
   updatedAt: string
 }
@@ -411,4 +430,17 @@ export async function downloadDocument(id: string, fileName: string): Promise<vo
   a.download = fileName
   a.click()
   URL.revokeObjectURL(url)
+}
+
+/** A milestone as listed on the Milestones page, with its project and invoice. */
+export type MilestoneRow = {
+  id: string
+  name: string
+  amount: number
+  expectedDate: string | null
+  sortOrder: number
+  submittedAt: string | null
+  projectId: string
+  project: { id: string; workOrderNo: string; projectName: string; leadId: string; lead?: { id: string; plant?: { plantName: string; client?: { clientName: string } | null } } | null }
+  invoice: { id: string; invoiceNumber: string; status: string; amount: number; dueDate: string | null; nextPaymentDate: string | null; payments: { amountReceived: number; paymentDate: string }[] } | null
 }

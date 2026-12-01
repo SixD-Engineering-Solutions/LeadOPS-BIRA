@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
-import { api, TASK_SYNC_EVENT, INVOICE_SYNC_EVENT, LEAD_SYNC_EVENT, NOTIFICATION_EVENT } from '../lib/api'
-import type { Task, Invoice, Lead } from '../lib/api'
+import { api, TASK_SYNC_EVENT, INVOICE_SYNC_EVENT, PROJECT_SYNC_EVENT, LEAD_SYNC_EVENT, NOTIFICATION_EVENT } from '../lib/api'
+import type { Task, Invoice, Lead, MilestoneRow } from '../lib/api'
 
 export type NavBadge = { count: number; tone: 'rose' | 'amber'; title: string }
-export type NavBadges = Partial<Record<'lead-gen' | 'tasks' | 'invoices' | 'tracker', NavBadge>>
+export type NavBadges = Partial<Record<'lead-gen' | 'tasks' | 'invoices' | 'milestones' | 'tracker', NavBadge>>
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const REFRESH_MS = 5 * 60_000
@@ -43,6 +43,14 @@ export function useNavBadges(isAdmin: boolean): NavBadges {
       })
       .catch(() => {})
 
+    // Milestones planned for a date that has passed without being submitted.
+    api<{ milestones: MilestoneRow[] }>('/milestones', { auth: true })
+      .then(({ milestones }) => {
+        const n = milestones.filter(m => !m.submittedAt && !!m.expectedDate && new Date(m.expectedDate).getTime() < now).length
+        set('milestones', badge(n, 'rose', `${plural(n, 'milestone')} overdue`))
+      })
+      .catch(() => {})
+
     if (isAdmin) {
       api<{ leads: Lead[] }>('/leads', { auth: true })
         .then(({ leads }) => {
@@ -59,7 +67,7 @@ export function useNavBadges(isAdmin: boolean): NavBadges {
 
   useEffect(() => {
     const bump = () => setToken(t => t + 1)
-    const events = [TASK_SYNC_EVENT, INVOICE_SYNC_EVENT, LEAD_SYNC_EVENT, NOTIFICATION_EVENT]
+    const events = [TASK_SYNC_EVENT, INVOICE_SYNC_EVENT, PROJECT_SYNC_EVENT, LEAD_SYNC_EVENT, NOTIFICATION_EVENT]
     events.forEach(e => window.addEventListener(e, bump))
     const timer = window.setInterval(bump, REFRESH_MS)
     return () => {

@@ -43,6 +43,7 @@ model User {
   documents           Document[]
   createdInvoices     Invoice[]
   recordedPayments    Payment[]
+  recordedDelays      PaymentDelay[]
   createdEvents       Event[]
 
   @@map("users")
@@ -313,6 +314,8 @@ model Task {
   title            String
   description      String?
   deadline         DateTime
+  // The deadline the assignee was last alerted about — a changed deadline re-arms it.
+  deadlineNotifiedFor DateTime? @map("deadline_notified_for")
   status           String    @default("Pending")
   assignedToUserId String    @map("assigned_to_user_id")
   assignedToUser   User      @relation("TaskAssignedTo", fields: [assignedToUserId], references: [id])
@@ -406,13 +409,18 @@ model Project {
   // Set when the project is completed and handed to the Accounts team for
   // invoicing; cleared if it is reopened before anything was invoiced.
   billingHandoffAt  DateTime? @map("billing_handoff_at")
+  // 'single' = one submission, billed once the project is completed (the
+  // original flow). 'milestones' = several submissions; each ProjectMilestone
+  // raises its own invoice when it is submitted.
+  billingMode       String    @default("single") @map("billing_mode")
   createdByUserId   String    @map("created_by_user_id")
   createdByUser     User      @relation("ProjectCreatedBy", fields: [createdByUserId], references: [id])
   createdAt         DateTime  @default(now()) @map("created_at")
   updatedAt         DateTime  @updatedAt @map("updated_at")
   deletedAt         DateTime? @map("deleted_at")
 
-  invoices Invoice[]
+  invoices   Invoice[]
+  milestones ProjectMilestone[]
 
   @@index([leadId])
   @@index([status])
@@ -464,6 +472,11 @@ model Invoice {
   amount          Decimal   @db.Decimal(14, 2)
   invoiceDate     DateTime? @map("invoice_date")
   dueDate         DateTime? @map("due_date")
+  // When the next instalment is expected (set while logging a part payment).
+  // The reminder job alerts Accounts on this date, falling back to dueDate.
+  nextPaymentDate DateTime? @map("next_payment_date")
+  // The reminder date Accounts was last alerted about — a new/changed date re-arms it.
+  reminderNotifiedFor DateTime? @map("reminder_notified_for")
   status          String    @default("Draft")
   createdByUserId String    @map("created_by_user_id")
   createdByUser   User      @relation(fields: [createdByUserId], references: [id])
@@ -473,11 +486,54 @@ model Invoice {
 
   payments  Payment[]
   documents Document[]
+  delays    PaymentDelay[]
+  milestone ProjectMilestone?
 
   @@index([projectId])
   @@index([status])
   @@index([deletedAt])
   @@map("invoices")
+}
+
+// One submission of a milestone-billed project (Project.billingMode =
+// 'milestones'). Submitting it raises `invoice` for `amount` and tells
+// Accounts; until then it is only planned. Deleting that invoice puts the
+// milestone back to planned.
+model ProjectMilestone {
+  id                String    @id @default(cuid())
+  projectId         String    @map("project_id")
+  project           Project   @relation(fields: [projectId], references: [id])
+  name              String
+  amount            Decimal   @db.Decimal(14, 2)
+  expectedDate      DateTime? @map("expected_date")
+  sortOrder         Int       @default(0) @map("sort_order")
+  submittedAt       DateTime? @map("submitted_at")
+  submittedByUserId String?   @map("submitted_by_user_id")
+  invoiceId         String?   @unique @map("invoice_id")
+  invoice           Invoice?  @relation(fields: [invoiceId], references: [id])
+  createdAt         DateTime  @default(now()) @map("created_at")
+  deletedAt         DateTime? @map("deleted_at")
+
+  @@index([projectId])
+  @@map("project_milestones")
+}
+
+// Why a payment wasn't received on its due date — asked of Accounts the moment
+// an invoice's due / next-payment date passes unpaid. `missedDate` is the date
+// that was missed; `newDate` is when the payment is now expected.
+model PaymentDelay {
+  id               String   @id @default(cuid())
+  invoiceId        String   @map("invoice_id")
+  invoice          Invoice  @relation(fields: [invoiceId], references: [id])
+  missedDate       DateTime @map("missed_date")
+  reason           String
+  newDate          DateTime @map("new_date")
+  recordedByUserId String   @map("recorded_by_user_id")
+  recordedByUser   User     @relation(fields: [recordedByUserId], references: [id])
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([invoiceId])
+  @@map("payment_delays")
 }
 
 model Payment {

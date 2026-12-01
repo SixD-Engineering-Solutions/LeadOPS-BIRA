@@ -40,7 +40,7 @@ const isOverdue = (inv: Invoice) => inv.status === 'Overdue' || (outstandingOf(i
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
 const emptyForm = { projectId: '', amount: '', invoiceDate: '', dueDate: '' }
-const emptyPaymentForm = { amountReceived: '', paymentDate: new Date().toISOString().slice(0, 10), notes: '' }
+const emptyPaymentForm = { amountReceived: '', paymentDate: new Date().toISOString().slice(0, 10), notes: '', nextPaymentDate: '' }
 
 // Accounts (and admins) raise invoices and record payments; BD can see the
 // invoices on their own projects but not change them.
@@ -102,6 +102,7 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
     setFormError(null)
     const errs: typeof fieldErrors = {}
     if (!form.projectId) errs.projectId = 'Choose the project to bill.'
+    else if (projects.find(p => p.id === form.projectId)?.billingMode === 'milestones') errs.projectId = 'This project is billed by milestone — its invoices are raised when a milestone is submitted (Projects → Billing & milestones).'
     if (!form.amount || Number(form.amount) <= 0) errs.amount = 'Enter an amount greater than 0.'
     else if (room && Number(form.amount) > room.left) errs.amount = room.left === 0 ? `This project is fully invoiced (${fmtMoney(room.order)} order). Raise the proposal's value first if the order grew.` : `Only ${fmtMoney(room.left)} is left to invoice on this ${fmtMoney(room.order)} order.`
     setFieldErrors(errs)
@@ -149,6 +150,11 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
     e.preventDefault()
     setPayError(null)
     if (!paymentForm.amountReceived || Number(paymentForm.amountReceived) <= 0) { setPayError('Amount must be greater than 0.'); return }
+    const target = invoices.find(i => i.id === invoiceId)
+    if (target && Number(paymentForm.amountReceived) < outstandingOf(target) && !paymentForm.nextPaymentDate) {
+      setPayError('This is a part payment — enter when the next payment is due.')
+      return
+    }
     setPayingId(invoiceId)
     try {
       const { invoice } = await api<{ invoice: Invoice }>(`/invoices/${invoiceId}/payments`, {
@@ -158,6 +164,7 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
           amountReceived: Number(paymentForm.amountReceived),
           paymentDate: paymentForm.paymentDate || undefined,
           notes: paymentForm.notes || undefined,
+          nextPaymentDate: paymentForm.nextPaymentDate || undefined,
         },
       })
       setInvoices(prev => prev.map(i => (i.id === invoiceId ? invoice : i)))
@@ -229,6 +236,7 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
           <div className="min-w-0">
             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{inv.invoiceNumber}</p>
             <p className="truncate text-xs text-gray-500 dark:text-gray-400">{inv.project?.workOrderNo} · {inv.project?.projectName}</p>
+            {inv.milestone && <p className="truncate text-[11px] font-medium text-violet-600 dark:text-violet-400">Milestone: {inv.milestone.name}</p>}
           </div>
         </div>
       ),
@@ -258,10 +266,30 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
         <span>Outstanding <strong className={`font-semibold tabular-nums ${outstandingOf(inv) > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-gray-800 dark:text-gray-100'}`}>{fmtMoney(outstandingOf(inv))}</strong></span>
       </div>
 
-      {canManage && <form onSubmit={e => logPayment(e, inv.id)} onClick={e => e.stopPropagation()} className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <input type="number" value={paymentForm.amountReceived} onChange={e => setPaymentForm({ ...paymentForm, amountReceived: e.target.value })} placeholder="Amount received (₹)" aria-label="Amount received" className={inputCls} />
-        <DatePicker value={paymentForm.paymentDate} onChange={v => setPaymentForm({ ...paymentForm, paymentDate: v })} label="Payment date" />
-        <input value={paymentForm.notes} onChange={e => setPaymentForm({ ...paymentForm, notes: e.target.value })} placeholder="Notes" aria-label="Notes" className={inputCls} />
+      {canManage && <form onSubmit={e => logPayment(e, inv.id)} onClick={e => e.stopPropagation()} className="mb-3 grid grid-cols-2 gap-2 items-end sm:grid-cols-5">
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Amount received (₹)</span>
+          <input type="number" value={paymentForm.amountReceived} onChange={e => setPaymentForm({ ...paymentForm, amountReceived: e.target.value })} placeholder="Amount" aria-label="Amount received" className={inputCls} />
+        </div>
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Payment received on</span>
+          <DatePicker value={paymentForm.paymentDate} onChange={v => setPaymentForm({ ...paymentForm, paymentDate: v })} label="Payment date" />
+        </div>
+        {Number(paymentForm.amountReceived) > 0 && Number(paymentForm.amountReceived) < outstandingOf(inv) ? (
+          <div className="flex flex-col gap-1" title="Accounts is reminded on this date to collect the balance.">
+            <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Next payment due <span className="text-rose-500">*</span></span>
+            <DatePicker value={paymentForm.nextPaymentDate} onChange={v => setPaymentForm({ ...paymentForm, nextPaymentDate: v })} label="Next payment due" />
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Next payment due</span>
+            <p className="flex h-9 items-center text-xs text-gray-400">{Number(paymentForm.amountReceived) > 0 ? 'Not needed — fully paid' : 'Shown for part payments'}</p>
+          </div>
+        )}
+        <div className="flex flex-col gap-1">
+          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Notes</span>
+          <input value={paymentForm.notes} onChange={e => setPaymentForm({ ...paymentForm, notes: e.target.value })} placeholder="Notes" aria-label="Notes" className={inputCls} />
+        </div>
         <button disabled={payingId === inv.id} className={btn('primary', 'sm')}>
           {payingId === inv.id ? 'Saving…' : 'Log payment'}
         </button>
@@ -275,10 +303,10 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
       ) : (
         <ul className="divide-y divide-gray-100 rounded-xl border border-gray-100 bg-white dark:divide-gray-800 dark:border-gray-800 dark:bg-gray-900">
           {inv.payments.map(p => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-3.5 py-2 text-xs">
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3.5 py-2 text-xs">
               <span className="min-w-0">
                 <span className="font-semibold tabular-nums text-gray-800 dark:text-gray-100">{fmtMoney(p.amountReceived)}</span>
-                <span className="text-gray-500 dark:text-gray-400"> · {formatDate(p.paymentDate)}{p.notes ? ` — ${p.notes}` : ''}</span>
+                <span className="text-gray-500 dark:text-gray-400"> · {formatDate(p.paymentDate)}</span>
               </span>
               <span className="flex shrink-0 items-center gap-3">
                 <span className="text-gray-400 dark:text-gray-500">{p.recordedByUser ? (p.recordedByUser.userName || p.recordedByUser.email) : ''}</span>
@@ -288,9 +316,24 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
                   </button>
                 )}
               </span>
+              {p.notes && <p className="basis-full rounded-lg border-l-4 border-amber-400 bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900 dark:border-amber-500 dark:bg-amber-500/10 dark:text-amber-200"><span className="font-semibold">Note:</span> {p.notes}</p>}
             </li>
           ))}
         </ul>
+      )}
+
+      {inv.delays && inv.delays.length > 0 && (
+        <div className="mt-3">
+          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-rose-500">Missed payments</p>
+          <ul className="flex flex-col gap-1.5">
+            {inv.delays.map(d => (
+              <li key={d.id} className="rounded-lg border-l-4 border-rose-400 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-900 dark:border-rose-500 dark:bg-rose-500/10 dark:text-rose-200">
+                <p className="font-medium"><span className="font-semibold">Due {formatDate(d.missedDate)} — not received:</span> {d.reason}</p>
+                <p className="mt-0.5 text-[11px] opacity-75">Now expected {formatDate(d.newDate)}{d.recordedByUser ? ` · ${d.recordedByUser.userName || d.recordedByUser.email}` : ''}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )
@@ -361,7 +404,7 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
                 onChange={v => { setForm({ ...form, projectId: v }); setFieldErrors(p => ({ ...p, projectId: undefined })) }}
                 options={projects.map(p => {
                   const h = headroom(p.id)
-                  return { value: p.id, label: `${p.workOrderNo} — ${p.projectName}`, hint: h?.left === 0 ? 'Fully invoiced' : !invoices.some(i => i.projectId === p.id) && p.billingHandoffAt ? 'Ready to invoice' : p.lead?.plant?.client?.clientName ?? undefined }
+                  return { value: p.id, label: `${p.workOrderNo} — ${p.projectName}`, hint: p.billingMode === 'milestones' ? 'Billed by milestone — submit one from Projects' : h?.left === 0 ? 'Fully invoiced' : !invoices.some(i => i.projectId === p.id) && p.billingHandoffAt ? 'Ready to invoice' : p.lead?.plant?.client?.clientName ?? undefined }
                 })}
                 emptyLabel="Select a project…"
                 invalid={!!fieldErrors.projectId}

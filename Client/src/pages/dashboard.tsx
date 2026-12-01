@@ -14,6 +14,7 @@ import { PageChromeContext, PAGE_CLASS } from '../lib/pageChrome'
 import { useNavBadges } from '../hooks/useNavBadges'
 import { Toaster } from '../components/Toaster'
 import { KeyboardShortcuts } from '../components/KeyboardShortcuts'
+import { MissedPaymentPrompt } from '../components/MissedPaymentPrompt'
 import { StatTiles } from '../components/dashboard/StatTiles'
 import { FollowUpsPanel } from '../components/dashboard/FollowUpsPanel'
 import { PendingPaymentsPanel } from '../components/dashboard/PendingPaymentsPanel'
@@ -47,6 +48,7 @@ const PAGES = {
   proposals: () => import('./proposals'),
   projects: () => import('./projects'),
   invoices: () => import('./invoices'),
+  milestones: () => import('./milestones'),
   tracker: () => import('./tracker'),
   cleanup: () => import('./cleanup'),
   activity: () => import('./activity'),
@@ -58,6 +60,7 @@ const Tasks = lazy(PAGES.tasks)
 const Proposals = lazy(PAGES.proposals)
 const Projects = lazy(PAGES.projects)
 const Invoices = lazy(PAGES.invoices)
+const Milestones = lazy(PAGES.milestones)
 const Tracker = lazy(PAGES.tracker)
 const Cleanup = lazy(PAGES.cleanup)
 const ActivityLog = lazy(PAGES.activity)
@@ -78,6 +81,7 @@ const CORE_MODULES: Module[] = [
   { key: 'lead-gen', title: 'Leads', desc: 'Capture new leads and track the ones assigned to you.', icon: icons.leadGen, action: 'Open', accent: 'from-rose-400 to-orange-400', glow: 'rgba(251,146,60,0.45)' },
   { key: 'proposals', title: 'Proposals', desc: 'Quote value and probability, track to Won or Lost.', icon: icons.proposals, action: 'Open', accent: 'from-violet-400 to-fuchsia-400', glow: 'rgba(167,139,250,0.45)' },
   { key: 'projects', title: 'Projects', desc: 'Work orders and execution tracking after order.', icon: icons.projects, action: 'Open', accent: 'from-teal-400 to-emerald-400', glow: 'rgba(45,212,191,0.45)' },
+  { key: 'milestones', title: 'Milestones', desc: 'Projects billed in parts: due, achieved and paid.', icon: icons.milestones, action: 'Open', accent: 'from-fuchsia-400 to-violet-400', glow: 'rgba(192,132,252,0.45)' },
   { key: 'invoices', title: 'Invoices', desc: 'Bill a project and track payments received.', icon: icons.invoices, action: 'Open', accent: 'from-indigo-400 to-blue-400', glow: 'rgba(129,140,248,0.45)' },
   { key: 'tasks', title: 'Tasks', desc: 'Your follow-ups and to-dos in one place.', icon: icons.tasks, action: 'Open', accent: 'from-amber-400 to-orange-400', glow: 'rgba(251,191,36,0.45)' },
   { key: 'tracker', title: 'Tracker', desc: 'Imported pipeline and invoice data, at a glance.', icon: icons.tracker, action: 'Open', accent: 'from-lime-400 to-emerald-400', glow: 'rgba(163,230,53,0.45)' },
@@ -85,7 +89,7 @@ const CORE_MODULES: Module[] = [
 ]
 
 // The cards Accounts see (CORE_MODULES keys) — projects to pick up, invoices to raise.
-const ACCOUNTS_MODULE_KEYS = ['projects', 'invoices']
+const ACCOUNTS_MODULE_KEYS = ['projects', 'milestones', 'invoices']
 
 const ADMIN_MODULES: Module[] = [
   { key: 'team', title: 'Team Management', desc: 'Manage members, roles and permissions.', icon: icons.team, action: 'Manage', accent: 'from-rose-400 to-pink-400', glow: 'rgba(251,113,133,0.45)' },
@@ -109,11 +113,11 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
   // its Sales tab to admins only). Accounts see only the billing side.
   const navGroups: NavGroup[] = isAccounts ? [
     { items: [{ key: 'dashboard', label: 'Dashboard', icon: icons.dashboard }] },
-    { label: 'Billing', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }] },
+    { label: 'Billing', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'milestones', label: 'Milestones', icon: icons.milestones }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }] },
   ] : [
     { items: [{ key: 'dashboard', label: 'Dashboard', icon: icons.dashboard }] },
     { label: 'Sales', items: [{ key: 'lead-gen', label: 'Leads', icon: icons.leadGen }, { key: 'proposals', label: 'Proposals', icon: icons.proposals }] },
-    { label: 'Delivery', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }, { key: 'tasks', label: 'Tasks', icon: icons.tasks }] },
+    { label: 'Delivery', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'milestones', label: 'Milestones', icon: icons.milestones }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }, { key: 'tasks', label: 'Tasks', icon: icons.tasks }] },
     { label: 'Insights', items: [{ key: 'tracker', label: 'Tracker', icon: icons.tracker }, { key: 'reports', label: 'Reports', icon: icons.reports }] },
     ...(isAdmin ? [{ label: 'Admin', items: [{ key: 'team', label: 'Team', icon: icons.team }, { key: 'cleanup', label: 'Data clean-up', icon: icons.setup }, { key: 'activity', label: 'Activity log', icon: icons.history }] }] : []),
   ]
@@ -195,7 +199,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
   const unassignedLeads = useMemo(() => allLeads.filter(l => !l.assignedToUserId), [allLeads])
 
   // These keys render real views; everything else is a demo placeholder.
-  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'leads', 'reports', 'team', 'tasks', 'proposals', 'projects', 'invoices', 'tracker', 'cleanup', 'activity'])
+  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'leads', 'reports', 'team', 'tasks', 'proposals', 'projects', 'milestones', 'invoices', 'tracker', 'cleanup', 'activity'])
 
   function openModule(m: { key: string; label?: string; title?: string }) {
     setActive(m.key)
@@ -262,6 +266,8 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
           <Proposals />
         ) : active === 'projects' ? (
           <Projects role={role} />
+        ) : active === 'milestones' ? (
+          <Milestones role={role} />
         ) : active === 'invoices' ? (
           <Invoices isAdmin={isAdmin} role={role} />
         ) : active === 'tracker' ? (
@@ -389,6 +395,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
 
       {selectedLead && <LeadDetailModal lead={selectedLead} onClose={() => setSelectedLead(null)} />}
 
+      {(isAdmin || isAccounts) && <MissedPaymentPrompt />}
       <Toaster />
       <KeyboardShortcuts />
     </div>

@@ -9,6 +9,7 @@ import { getAccess, canAccessLead, projectScope } from '../utils/access'
 import { isAssignableRole } from '../utils/roles'
 import { handOffToAccounts, withdrawHandoff } from '../services/billingHandoff'
 import { sendError } from '../utils/errors'
+import { milestoneSelect } from './milestones'
 import { syncLeadToPipeline, syncTrackerBestEffort } from '../utils/pipelineSync'
 import { logActivity, projectSnapshot, projectLabel } from '../utils/auditLog'
 
@@ -16,6 +17,7 @@ const router = Router()
 router.use(authenticate)
 
 export const PROJECT_STATUSES = ['Not Started', 'In Progress', 'On Hold', 'Completed'] as const
+export const BILLING_MODES = ['single', 'milestones'] as const
 export const BILLING_STAGES = ['Not Started', 'Advance Received', 'Partial Billing', 'Final Billing', 'Fully Billed'] as const
 
 const projectInclude = {
@@ -23,6 +25,7 @@ const projectInclude = {
   location: { select: { id: true, city: true, state: true } },
   responsibleUser: { select: { id: true, userName: true, email: true } },
   proposal: { select: { id: true, proposalNumber: true, value: true } },
+  milestones: { where: { deletedAt: null }, orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }] as { sortOrder?: 'asc'; createdAt?: 'asc' }[], select: milestoneSelect },
 } as const
 
 // Visibility (utils/access.ts projectScope): BD see projects on their own leads,
@@ -144,7 +147,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     // Refreshes the lead's Pipeline row with the new project's status.
     // After the transaction, not inside it.
     await syncTrackerBestEffort(() => syncLeadToPipeline(prisma, d.leadId))
-    if (project.status === 'Completed') await handOffToAccounts(project)
+    if (project.status === 'Completed' && project.billingMode === 'single') await handOffToAccounts(project)
     broadcastProjectUpdate(project.id)
     await logActivity({ userId: req.userId, entity: 'project', entityId: project.id, label: projectLabel(project), leadId: project.leadId, action: 'created', after: projectSnapshot(project) })
     res.status(201).json({ project })
@@ -171,6 +174,8 @@ const updateSchema = z.object({
   responsibleUserId: z.string().min(1, 'Responsible engineer is required.').optional(),
   status: z.enum(PROJECT_STATUSES).optional(),
   billingStage: z.enum(BILLING_STAGES).optional(),
+  // 'milestones' = billed in several submissions, an invoice per milestone.
+  billingMode: z.enum(BILLING_MODES).optional(),
 })
 
 router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -199,6 +204,21 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   if (access.bd && d.billingStage !== undefined) {
     sendError(res, 403, 'The billing stage is updated by the Accounts team.')
     return
+  }
+  if (d.billingMode && d.billingMode !== existing.billingMode) {
+    if (d.billingMode === 'single') {
+      const submitted = await prisma.projectMilestone.count({ where: { projectId: existing.id, deletedAt: null, submittedAt: { not: null } } })
+      if (submitted > 0) {
+        sendError(res, 400, 'A milestone has already been submitted and invoiced, so this project can’t go back to a single submission.')
+        return
+      }
+    } else {
+      const invoiced = await prisma.invoice.count({ where: { projectId: existing.id, deletedAt: null } })
+      if (invoiced > 0) {
+        sendError(res, 400, 'This project already has invoices, so it can’t be switched to milestone billing.')
+        return
+      }
+    }
   }
   if (d.responsibleUserId) {
     const engineerError = await checkEngineer(d.responsibleUserId)
@@ -233,12 +253,20 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   if (d.responsibleUserId) data.responsibleUserId = d.responsibleUserId
   if (d.status) data.status = d.status
   if (d.billingStage) data.billingStage = d.billingStage
+  if (d.billingMode) data.billingMode = d.billingMode
 
   try {
     let project = await prisma.project.update({ where: { id: existing.id }, data, include: projectInclude })
+    // Back to a single submission: the planned (never submitted) milestones go.
+    if (d.billingMode === 'single' && existing.billingMode === 'milestones') {
+      await prisma.projectMilestone.updateMany({ where: { projectId: existing.id, deletedAt: null }, data: { deletedAt: new Date() } })
+      project = (await prisma.project.findUnique({ where: { id: existing.id }, include: projectInclude })) ?? project
+    }
     // Completing hands invoicing to Accounts; reopening before any invoice takes it back.
-    const completed = d.status === 'Completed' && existing.status !== 'Completed'
-    const reopened = !!d.status && d.status !== 'Completed' && existing.status === 'Completed'
+    // Milestone-billed projects reach Accounts one milestone at a time instead.
+    const singleBilled = project.billingMode === 'single'
+    const completed = singleBilled && d.status === 'Completed' && existing.status !== 'Completed'
+    const reopened = singleBilled && !!d.status && d.status !== 'Completed' && existing.status === 'Completed'
     if (completed) await handOffToAccounts(project)
     else if (reopened) await withdrawHandoff(project.id)
     if (completed || reopened) project = (await prisma.project.findUnique({ where: { id: project.id }, include: projectInclude })) ?? project

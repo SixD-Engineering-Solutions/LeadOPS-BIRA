@@ -62,3 +62,18 @@ tr:focus-within .row-actions,
 @media (prefers-reduced-motion: reduce) {
   .popover-in, .drawer-in, .fade-in { animation: none; }
 }
+
+/* Milestone journey: the track fills, nodes pop in and cards rise one after another. */
+@keyframes ms-rise { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes ms-pop { 0% { transform: scale(0); } 70% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes ms-fill-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes ms-fill-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes ms-pulse { 0% { box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.55); } 100% { box-shadow: 0 0 0 10px rgba(251, 146, 60, 0); } }
+.ms-rise { animation: ms-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ms-pop { animation: ms-pop 360ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ms-fill-y { transform-origin: top; animation: ms-fill-y 480ms ease-out both; }
+.ms-fill-x { transform-origin: left; animation: ms-fill-x 900ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ms-pulse { animation: ms-pulse 1.6s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .ms-rise, .ms-pop, .ms-fill-y, .ms-fill-x, .ms-pulse { animation: none; }
+}

@@ -93,7 +93,7 @@ describe('Concurrency (Phase 3)', () => {
     // 5 x 6000 against a 10000 invoice — only one can possibly fit.
     const N = 5
     const results = await Promise.all(
-      Array.from({ length: N }, () => api(`/invoices/${invoiceId}/payments`, { method: 'POST', token: admin, body: { amountReceived: 6000 } }))
+      Array.from({ length: N }, () => api(`/invoices/${invoiceId}/payments`, { method: 'POST', token: admin, body: { amountReceived: 6000, nextPaymentDate: "2099-01-01" } }))
     )
     expect(results.filter(r => r.status === 201).length).toBe(1)
     expect(results.filter(r => r.status === 400).length).toBe(N - 1)

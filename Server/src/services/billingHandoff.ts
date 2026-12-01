@@ -33,6 +33,19 @@ export async function handOffToAccounts(project: ProjectLike): Promise<void> {
   await Promise.all(recipients.map(u => notifyUser(u.id, message, null).catch(() => {})))
 }
 
+// A milestone of a milestone-billed project was submitted: its invoice has been
+// raised (as a Draft) and Accounts are told to send it and chase the payment.
+// The project is stamped as handed over on the first submission, which is what
+// puts it in their queue (see projectScope in utils/access.ts).
+export async function notifyMilestoneSubmitted(project: ProjectLike, milestoneName: string, invoiceNumber: string, amount: number): Promise<void> {
+  await prisma.project.updateMany({ where: { id: project.id, billingHandoffAt: null }, data: { billingHandoffAt: new Date() } })
+  const accounts = await prisma.user.findMany({ where: { role: ROLES.accounts, isActive: true }, select: { id: true } })
+  const recipients = accounts.length ? accounts : await prisma.user.findMany({ where: { role: ROLES.admin, isActive: true }, select: { id: true } })
+  const where = whoFor(project)
+  const message = `${project.workOrderNo} · ${project.projectName}${where ? ` (${where})` : ''}: milestone "${milestoneName}" submitted — invoice ${invoiceNumber} (₹${amount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}) raised, payment due.`
+  await Promise.all(recipients.map(u => notifyUser(u.id, message, null).catch(() => {})))
+}
+
 // A completed project reopened before anything was invoiced leaves the queue.
 // If it already has invoices it stays, so billing in progress isn't orphaned.
 export async function withdrawHandoff(projectId: string): Promise<void> {

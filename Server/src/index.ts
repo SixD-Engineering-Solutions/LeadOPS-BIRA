@@ -8,6 +8,8 @@ import taskRoutes from './routes/tasks'
 import activityRoutes from './routes/activities'
 import proposalRoutes from './routes/proposals'
 import projectRoutes from './routes/projects'
+import milestoneRoutes from './routes/milestones'
+import allMilestoneRoutes from './routes/allMilestones'
 import documentRoutes from './routes/documents'
 import invoiceRoutes from './routes/invoices'
 import eventRoutes from './routes/events'
@@ -79,6 +81,8 @@ app.use('/leads', leadRoutes)
 app.use('/tasks', taskRoutes)
 app.use('/activities', activityRoutes)
 app.use('/proposals', proposalRoutes)
+app.use('/projects/:projectId/milestones', milestoneRoutes)
+app.use('/milestones', allMilestoneRoutes)
 app.use('/projects', projectRoutes)
 app.use('/documents', documentRoutes)
 app.use('/invoices', invoiceRoutes)

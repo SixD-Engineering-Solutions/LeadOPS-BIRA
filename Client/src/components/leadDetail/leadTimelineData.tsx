@@ -8,6 +8,10 @@ import type { LeadRecords } from './useLeadRecords'
 type Kind = 'lead' | 'activity' | 'proposal' | 'won' | 'lost' | 'project' | 'invoice' | 'payment' | 'document'
 export type TimelineEvent = { id: string; at: string; kind: Kind; title: ReactNode; body?: ReactNode; meta?: string }
 
+// Notes and reasons stand out from the rest of an entry: amber for a note, rose for a missed payment.
+const NOTE_CLS = 'block rounded-lg border-l-4 border-amber-400 bg-amber-50 px-2.5 py-1.5 font-medium text-amber-900 dark:border-amber-500 dark:bg-amber-500/10 dark:text-amber-200'
+const DELAY_CLS = 'block rounded-lg border-l-4 border-rose-400 bg-rose-50 px-2.5 py-1.5 font-medium text-rose-900 dark:border-rose-500 dark:bg-rose-500/10 dark:text-rose-200'
+
 const who = (u?: { userName: string | null; email: string } | null) => (u ? u.userName || u.email : null)
 const lines = (text: string | null) => (text ?? '').split('\n').map(l => l.trim()).filter(Boolean)
 
@@ -77,8 +81,16 @@ export function buildTimeline(lead: Lead, r: LeadRecords): TimelineEvent[] {
       events.push({
         id: `pay-${pay.id}`, at: pay.paymentDate, kind: 'payment',
         title: <>Payment received · {formatINR(pay.amountReceived)} <span className="text-gray-400 dark:text-gray-500">against {inv.invoiceNumber}</span></>,
-        body: pay.notes,
+        body: pay.notes ? <span className={NOTE_CLS}><strong className="font-semibold">Note:</strong> {pay.notes}</span> : undefined,
         meta: who(pay.recordedByUser) ? `recorded by ${who(pay.recordedByUser)}` : undefined,
+      })
+    }
+    for (const d of inv.delays ?? []) {
+      events.push({
+        id: `delay-${d.id}`, at: d.createdAt, kind: 'lost',
+        title: <>Payment not received · <span className="text-gray-400 dark:text-gray-500">{inv.invoiceNumber} was due {formatDate(d.missedDate)}</span></>,
+        body: <span className={DELAY_CLS}><strong className="font-semibold">Reason:</strong> {d.reason}</span>,
+        meta: [`now expected ${formatDate(d.newDate)}`, who(d.recordedByUser) && `recorded by ${who(d.recordedByUser)}`].filter(Boolean).join(' · '),
       })
     }
   }

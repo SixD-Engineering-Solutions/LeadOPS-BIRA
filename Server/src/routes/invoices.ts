@@ -16,7 +16,7 @@ type Db = typeof prisma | Prisma.TransactionClient
 // Thrown from inside a $transaction callback to carry a specific, user-facing
 // message back out (vs. the generic fallback the surrounding catch uses for
 // anything else — a DB error, a constraint violation, etc).
-class ValidationError extends Error {}
+export class ValidationError extends Error {}
 
 const router = Router()
 router.use(authenticate)
@@ -36,6 +36,8 @@ export const INVOICE_STATUSES = ['Draft', 'Sent', 'Partially Paid', 'Paid', 'Ove
 const invoiceInclude = {
   project: { select: { id: true, workOrderNo: true, projectName: true, lead: { select: { id: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } } } },
   payments: { where: { deletedAt: null }, orderBy: { paymentDate: 'desc' as const }, include: { recordedByUser: { select: { id: true, userName: true, email: true } } } },
+  delays: { orderBy: { createdAt: 'desc' as const }, include: { recordedByUser: { select: { id: true, userName: true, email: true } } } },
+  milestone: { select: { id: true, name: true, sortOrder: true } },
 } as const
 
 // Visibility (utils/access.ts invoiceScope): admins and Accounts see every invoice,
@@ -69,7 +71,7 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigi
 // go over (same reasoning as the payment lock below). Projects raised by hand
 // without a proposal, or whose proposal has no value, have no limit.
 // `excludeInvoiceId`: the invoice being edited, whose old amount is replaced.
-async function assertWithinOrderValue(tx: Prisma.TransactionClient, projectId: string, amount: number, excludeInvoiceId?: string) {
+export async function assertWithinOrderValue(tx: Prisma.TransactionClient, projectId: string, amount: number, excludeInvoiceId?: string) {
   await tx.$executeRaw`SELECT id FROM projects WHERE id = ${projectId} FOR UPDATE`
   const project = await tx.project.findUnique({ where: { id: projectId }, select: { proposal: { select: { proposalNumber: true, value: true } } } })
   const orderValue = project?.proposal?.value != null ? Number(project.proposal.value) : null
@@ -160,6 +162,10 @@ router.post('/', requireInvoiceWriter, async (req: AuthRequest, res: Response): 
   const project = await canAccessProject(d.projectId, req.userId, access)
   if (!project) {
     sendError(res, 404, 'Project not found.')
+    return
+  }
+  if (project.billingMode === 'milestones') {
+    sendError(res, 400, 'This project is billed by milestone — its invoices are raised when each milestone is submitted (Projects → Billing milestones).')
     return
   }
   try {
@@ -260,6 +266,8 @@ const paymentSchema = z.object({
   amountReceived: z.coerce.number().positive('Amount received must be greater than 0.'),
   paymentDate: z.coerce.date().optional(),
   notes: z.string().optional(),
+  // When the next instalment is expected — Accounts is reminded on this date.
+  nextPaymentDate: z.coerce.date().nullable().optional(),
 })
 
 router.post('/:id/payments', requireInvoiceWriter, async (req: AuthRequest, res: Response): Promise<void> => {
@@ -300,6 +308,12 @@ router.post('/:id/payments', requireInvoiceWriter, async (req: AuthRequest, res:
         throw new ValidationError(`Amount received (${d.amountReceived}) exceeds the remaining balance (${remaining}). Void or correct an existing payment first if this is wrong.`)
       }
 
+      // A part payment leaves money to collect, so say when — that date is what
+      // Accounts gets reminded on. A payment that clears the invoice needs none.
+      if (d.amountReceived < remaining && !d.nextPaymentDate) {
+        throw new ValidationError('This is a part payment — enter when the next payment is due.')
+      }
+
       await tx.payment.create({
         data: {
           invoiceId: existing.id,
@@ -310,6 +324,11 @@ router.post('/:id/payments', requireInvoiceWriter, async (req: AuthRequest, res:
         },
       })
       await recomputeStatus(tx, existing.id)
+      // Fully paid → nothing left to chase. Otherwise remember when the next
+      // instalment is due (only if one was given — a bare payment keeps the old date).
+      const fresh = await tx.invoice.findUnique({ where: { id: existing.id }, select: { status: true } })
+      if (fresh?.status === 'Paid') await tx.invoice.update({ where: { id: existing.id }, data: { nextPaymentDate: null } })
+      else if (d.nextPaymentDate !== undefined) await tx.invoice.update({ where: { id: existing.id }, data: { nextPaymentDate: d.nextPaymentDate } })
       return tx.invoice.findUnique({ where: { id: existing.id }, include: invoiceInclude })
     }, TX_OPTS)
     if (invoice) {
@@ -329,6 +348,60 @@ router.post('/:id/payments', requireInvoiceWriter, async (req: AuthRequest, res:
       return
     }
     sendError(res, 400, 'Could not record payment.')
+  }
+})
+
+// POST /invoices/:id/missed-payment — the payment wasn't received by its due
+// date (the next-payment date, else the invoice due date). Accounts must say
+// why and when it's now expected; that new date is what they're reminded on
+// next, and the reason stays on the invoice as a record.
+const missedSchema = z.object({
+  reason: z.string({ message: 'Please give the reason the payment was not received.' }).trim().min(3, 'Please give the reason the payment was not received (at least 3 characters).'),
+  nextPaymentDate: z.coerce.date({ message: 'Enter when the payment is now expected.' }),
+})
+const isoDay = (d: Date) => d.toISOString().slice(0, 10)
+
+router.post('/:id/missed-payment', requireInvoiceWriter, async (req: AuthRequest, res: Response): Promise<void> => {
+  const parse = missedSchema.safeParse(req.body)
+  if (!parse.success) {
+    sendError(res, 400, parse.error.issues[0]?.message ?? 'Invalid data.')
+    return
+  }
+  const access = await getAccess(req.userId)
+  const existing = await findAccessibleInvoice(String(req.params.id), req.userId, access)
+  if (!existing) {
+    sendError(res, 404, 'Invoice not found.')
+    return
+  }
+  const d = parse.data
+  try {
+    const invoice = await prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT id FROM invoices WHERE id = ${existing.id} FOR UPDATE`
+      const fresh = await tx.invoice.findUniqueOrThrow({ where: { id: existing.id } })
+      const missed = fresh.nextPaymentDate ?? fresh.dueDate
+      const outstanding = Number(fresh.amount) - (await totalPaid(tx, existing.id))
+      if (fresh.status === 'Paid' || fresh.status === 'Draft' || outstanding <= 0 || !missed || isoDay(missed) > isoDay(new Date())) {
+        throw new ValidationError('This invoice has no missed payment date to explain.')
+      }
+      if (isoDay(d.nextPaymentDate) <= isoDay(missed) || isoDay(d.nextPaymentDate) < isoDay(new Date())) {
+        throw new ValidationError('The new expected payment date must be after the missed date and not in the past.')
+      }
+      await tx.paymentDelay.create({
+        data: { invoiceId: existing.id, missedDate: missed, reason: d.reason, newDate: d.nextPaymentDate, recordedByUserId: req.userId! },
+      })
+      await tx.invoice.update({ where: { id: existing.id }, data: { nextPaymentDate: d.nextPaymentDate } })
+      return tx.invoice.findUnique({ where: { id: existing.id }, include: invoiceInclude })
+    }, TX_OPTS)
+    if (invoice) {
+      await logActivity({
+        userId: req.userId, entity: 'invoice', entityId: invoice.id, label: invoiceLabel(invoice), leadId: invoice.project.lead.id, action: 'payment missed',
+        summary: `Payment due ${isoDay(existing.nextPaymentDate ?? existing.dueDate ?? new Date())} not received — "${d.reason}". Now expected ${isoDay(d.nextPaymentDate)}`,
+      })
+    }
+    broadcastInvoiceUpdate(existing.id)
+    res.status(201).json({ invoice })
+  } catch (e) {
+    sendError(res, 400, e instanceof ValidationError ? e.message : 'Could not save the reason.')
   }
 })
 
@@ -371,7 +444,11 @@ router.delete('/:id', requireAdmin, async (req: AuthRequest, res: Response): Pro
     sendError(res, 404, 'Invoice not found.')
     return
   }
-  await prisma.invoice.update({ where: { id: existing.id }, data: { deletedAt: new Date() } })
+  await prisma.$transaction([
+    prisma.invoice.update({ where: { id: existing.id }, data: { deletedAt: new Date() } }),
+    // A milestone whose invoice is deleted goes back to planned, so it can be submitted again.
+    prisma.projectMilestone.updateMany({ where: { invoiceId: existing.id }, data: { invoiceId: null, submittedAt: null, submittedByUserId: null } }),
+  ])
   await logActivity({ userId: req.userId, entity: 'invoice', entityId: existing.id, label: invoiceLabel(existing), leadId: existing.project.lead.id, action: 'deleted', summary: `${inr(Number(existing.amount))} invoice` })
   // Takes it back out of the Tracker's Invoice Register and sector summary.
   await syncTrackerBestEffort(() => syncInvoiceToTracker(prisma, existing.id))

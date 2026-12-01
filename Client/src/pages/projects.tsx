@@ -28,6 +28,7 @@ import { formatDate, daysFromToday } from '../lib/relativeTime'
 import { BADGE_TONES } from '../lib/statusStyles'
 import { btn } from '../lib/ui'
 import { DatePicker } from '../components/form/DatePicker'
+import { MilestonesModal } from '../components/MilestonesModal'
 
 const statusStyle = (name: string) => PROJECT_STATUS_STYLES[name] ?? DEFAULT_STATUS_STYLE
 // Billing stages run left to right, so their colours do too: grey → done green.
@@ -167,6 +168,7 @@ export default function Projects({ role }: { role: Role }) {
 
   const [openLeadId, setOpenLeadId] = useState<string | null>(null)
   const [editing, setEditing] = useState<Project | null>(null)
+  const [billingFor, setBillingFor] = useState<Project | null>(null)
   const plantOf = (p: Project) => p.lead?.plant?.plantName ?? null
   const clientOf = (p: Project) => p.lead?.plant?.client?.clientName ?? null
   const missing = (p: Project) => !p.responsibleUserId || !p.startDate || !p.completionDate
@@ -214,6 +216,11 @@ export default function Projects({ role }: { role: Role }) {
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{p.workOrderNo}</p>
           <p className="truncate text-xs text-gray-500 dark:text-gray-400">{p.projectName}{p.proposal ? ` · from ${p.proposal.proposalNumber}` : ''}</p>
+          {p.billingMode === 'milestones' && (
+            <p className="mt-0.5 text-[11px] font-medium text-violet-600 dark:text-violet-400">
+              Milestones · {(p.milestones ?? []).filter(m => m.submittedAt).length} of {(p.milestones ?? []).length} submitted
+            </p>
+          )}
         </div>
       ),
     },
@@ -306,15 +313,16 @@ export default function Projects({ role }: { role: Role }) {
               view={view}
               onRowClick={canEditWork ? p => setOpenLeadId(p.leadId) : undefined}
               rowLabel={p => `Open the lead for ${p.workOrderNo}`}
-              actions={canEditWork ? p => (
+              actions={p => (
                 <RowMenu
                   label={p.workOrderNo}
                   actions={[
-                    { label: 'Edit engineer & dates', onSelect: () => setEditing(p) },
-                    { label: 'Open lead', onSelect: () => setOpenLeadId(p.leadId) },
+                    { label: canEditWork ? 'Billing & milestones' : 'Billing milestones', onSelect: () => setBillingFor(p) },
+                    canEditWork && { label: 'Edit engineer & dates', onSelect: () => setEditing(p) },
+                    canEditWork && { label: 'Open lead', onSelect: () => setOpenLeadId(p.leadId) },
                   ]}
                 />
-              ) : undefined}
+              )}
               empty={<NoMatches noun="projects" onClear={view.clearFilters} />}
               minWidth={1080}
             />
@@ -324,6 +332,16 @@ export default function Projects({ role }: { role: Role }) {
       </div>
 
       {openLeadId && <LeadDetailById leadId={openLeadId} onClose={() => setOpenLeadId(null)} />}
+      {billingFor && (
+        <MilestonesModal
+          // Re-keyed on the fresh project so the dialog reflects what was saved.
+          key={billingFor.id}
+          project={projects.find(x => x.id === billingFor.id) ?? billingFor}
+          canEdit={canEditWork}
+          onClose={() => setBillingFor(null)}
+          onChanged={() => { load(); loadInvoices() }}
+        />
+      )}
       {editing && (
         <EditProjectModal
           project={editing}
