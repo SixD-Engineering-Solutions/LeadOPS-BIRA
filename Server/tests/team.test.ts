@@ -54,18 +54,25 @@ describe('Team actions', () => {
     expect(res.body.user.email).toBe(`${tag}.new@leadops.local`)
   })
 
-  it('making them admin unassigns their leads; making them BD again works', async () => {
+  it('making them admin keeps their leads; making them accounts unassigns them; BD again works', async () => {
     leadId = await createTestLead(admin, `${tag} plant`)
     expect((await api(`/leads/${leadId}`, { method: 'PATCH', token: admin, body: { assignedToUserId: user.id } })).status).toBe(200)
 
     const promoted = await api<{ user: User; unassignedLeads: number }>(`/users/${user.id}/role`, { method: 'PATCH', token: admin, body: { role: 'admin' } })
     expect(promoted.status).toBe(200)
     expect(promoted.body.user.role).toBe('admin')
-    expect(promoted.body.unassignedLeads).toBe(1)
+    // Admins can own leads too, so nothing is unassigned.
+    expect(promoted.body.unassignedLeads).toBe(0)
     const lead = await api<{ lead: { assignedToUserId: string | null } }>(`/leads/${leadId}`, { token: admin })
-    expect(lead.body.lead.assignedToUserId).toBeNull()
+    expect(lead.body.lead.assignedToUserId).toBe(user.id)
 
     expect((await api(`/users/${user.id}/role`, { method: 'PATCH', token: admin, body: { role: 'admin' } })).status).toBe(409) // already
+    // Accounts can't own leads, so moving to accounts unassigns them.
+    const toAccounts = await api<{ user: User; unassignedLeads: number }>(`/users/${user.id}/role`, { method: 'PATCH', token: admin, body: { role: 'accounts' } })
+    expect(toAccounts.status).toBe(200)
+    expect(toAccounts.body.unassignedLeads).toBe(1)
+    const after = await api<{ lead: { assignedToUserId: string | null } }>(`/leads/${leadId}`, { token: admin })
+    expect(after.body.lead.assignedToUserId).toBeNull()
     const demoted = await api<{ user: User }>(`/users/${user.id}/role`, { method: 'PATCH', token: admin, body: { role: 'bd' } })
     expect(demoted.status).toBe(200)
     expect(demoted.body.user.role).toBe('bd')

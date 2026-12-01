@@ -20,5 +20,5 @@ export const ROLE_LIST: Role[] = [ROLES.admin, ROLES.bd, ROLES.accounts]
 
 export const roleLabel = (role: string | null | undefined): string => ROLE_INFO[role as Role]?.label ?? String(role ?? '')
 
-// Who can own leads, projects and tasks — admins oversee and accounts bill, so neither is an assignee.
-export const isAssignableRole = (role: string | null | undefined): boolean => role === ROLES.bd
+// Who can own leads, projects and tasks — BD and admins; accounts bill, so they are never an assignee.
+export const isAssignableRole = (role: string | null | undefined): boolean => role === ROLES.bd || role === ROLES.admin

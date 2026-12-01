@@ -191,7 +191,7 @@ export default function Team({ currentUserId }: { currentUserId: string }) {
               ? 'They’ll work on invoicing and payments for completed projects, and lose access to leads and proposals.'
               : 'They’ll lose any admin or accounts access and work on the leads assigned to them.'}</p>
           {unassigns && (
-            <p className="mt-2">Their {assignedCount} assigned lead{assignedCount === 1 ? '' : 's'} will become Unassigned — only BD team members are assigned leads — so you can hand {assignedCount === 1 ? 'it' : 'them'} to someone else.</p>
+            <p className="mt-2">Their {assignedCount} assigned lead{assignedCount === 1 ? '' : 's'} will become Unassigned — only BD team members and admins are assigned leads — so you can hand {assignedCount === 1 ? 'it' : 'them'} to someone else.</p>
           )}
         </>
       ),

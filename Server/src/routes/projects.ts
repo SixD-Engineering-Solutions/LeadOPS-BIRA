@@ -82,12 +82,12 @@ const createSchema = z.object({
   billingStage: z.enum(BILLING_STAGES).optional(),
 }).refine(d => d.completionDate >= d.startDate, { message: 'Completion date can’t be before the start date.' })
 
-/** Checks a would-be project engineer: must be an active BD team member.
+/** Checks a would-be project engineer: must be an active BD team member or admin.
  *  Returns an error message, or null when fine. */
 export async function checkEngineer(userId: string): Promise<string | null> {
   const engineer = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, isActive: true } })
   if (!engineer || !engineer.isActive) return 'Responsible engineer not found.'
-  if (!isAssignableRole(engineer.role)) return 'Projects can only be assigned to BD team members.'
+  if (!isAssignableRole(engineer.role)) return 'Projects can only be assigned to BD team members or admins.'
   return null
 }
 

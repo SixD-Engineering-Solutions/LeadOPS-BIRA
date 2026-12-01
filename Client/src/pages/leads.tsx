@@ -357,7 +357,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
       l.sector?.sectorName, l.source?.sourceName, l.expoName, l.expoCountry, l.serviceType?.serviceTypeName, person(l.assignedToUser), person(l.bmUser), statusOf(l), l.remark].join(' '),
     views: [
       { id: 'all', label: 'All' },
-      ...(!isAdmin && currentUserId ? [{ id: 'mine', label: 'Assigned to me', match: (l: Lead) => l.assignedToUserId === currentUserId }] : []),
+      ...(currentUserId ? [{ id: 'mine', label: 'Assigned to me', match: (l: Lead) => l.assignedToUserId === currentUserId }] : []),
       { id: 'open', label: 'Open', match: l => statusOf(l) !== 'Lost' },
       { id: 'unassigned', label: 'Unassigned', match: l => !l.assignedToUserId && statusOf(l) !== 'Lost' },
       { id: 'lost', label: 'Lost', match: l => statusOf(l) === 'Lost' },

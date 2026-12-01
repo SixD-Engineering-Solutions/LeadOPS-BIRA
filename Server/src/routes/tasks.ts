@@ -72,7 +72,7 @@ router.post('/', requireAdmin, async (req: AuthRequest, res: Response): Promise<
     return
   }
   if (!isAssignableRole(assignee.role)) {
-    sendError(res, 400, 'Tasks can only be assigned to BD team members.')
+    sendError(res, 400, 'Tasks can only be assigned to BD team members or admins.')
     return
   }
 
@@ -138,7 +138,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
         return
       }
       if (!isAssignableRole(assignee.role)) {
-        sendError(res, 400, 'Tasks can only be assigned to BD team members.')
+        sendError(res, 400, 'Tasks can only be assigned to BD team members or admins.')
         return
       }
       data.assignedToUserId = assignee.id

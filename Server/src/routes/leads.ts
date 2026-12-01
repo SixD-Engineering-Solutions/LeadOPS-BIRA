@@ -274,7 +274,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     const serviceType = clean(d.serviceTypeName) ? await foreServiceType(clean(d.serviceTypeName)) : null
     const assigned = clean(d.assignedToName) ? await foreUser(clean(d.assignedToName)) : null
     if (assigned && !isAssignableRole(assigned.role)) {
-      sendError(res, 400, 'Leads can only be assigned to BD team members.')
+      sendError(res, 400, 'Leads can only be assigned to BD team members or admins.')
       return
     }
     const status = await foreStatus(clean(d.statusName) || 'Cold call')
@@ -490,7 +490,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
     if (parse.data.assignedToUserId) {
       const target = await prisma.user.findUnique({ where: { id: parse.data.assignedToUserId }, select: { role: true } })
       if (target && !isAssignableRole(target.role)) {
-        sendError(res, 400, 'Leads can only be assigned to BD team members.')
+        sendError(res, 400, 'Leads can only be assigned to BD team members or admins.')
         return
       }
     }

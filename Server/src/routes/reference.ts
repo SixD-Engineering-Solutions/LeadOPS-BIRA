@@ -256,7 +256,7 @@ router.patch('/users/:id/role', requireAdmin, async (req: AuthRequest, res: Resp
       ])
       if (openTasks || activeProjects) {
         const held = [openTasks && `${openTasks} open task${openTasks === 1 ? '' : 's'}`, activeProjects && `engineer on ${activeProjects} active project${activeProjects === 1 ? '' : 's'}`].filter(Boolean).join(' and ')
-        throw new RoleChangeRefused(409, `Hand over their work first — they have ${held}. Only BD team members can be assigned tasks or projects.`)
+        throw new RoleChangeRefused(409, `Hand over their work first — they have ${held}. Only BD team members and admins can be assigned tasks or projects.`)
       }
       const leads = await tx.lead.findMany({ where: { assignedToUserId: id, deletedAt: null }, select: { id: true } })
       if (leads.length) {
