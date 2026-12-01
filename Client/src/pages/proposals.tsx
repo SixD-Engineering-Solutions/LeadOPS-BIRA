@@ -1,3 +1,5 @@
+import { SegmentBadge } from '../components/SegmentBadge'
+import { DOMESTIC, isInternational, segmentOf } from '../lib/segment'
 import { isAssignableRole } from '../lib/roles'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadDocument, PROPOSAL_SYNC_EVENT, PROPOSAL_STATUSES } from '../lib/api'
@@ -234,10 +236,12 @@ export default function Proposals() {
       { id: 'open', label: 'Open', match: p => OPEN.includes(p.status) },
       { id: 'won', label: 'Won', match: p => p.status === 'Won' },
       { id: 'lost', label: 'Lost', match: p => p.status === 'Lost' },
+      { id: 'international', label: 'International', match: p => isInternational(p.lead) },
     ],
     filters: [
       { id: 'status', label: 'Status', value: p => p.status, order: PROPOSAL_STATUSES },
       { id: 'client', label: 'Client', value: clientOf },
+      { id: 'segment', label: 'Segment', value: p => segmentOf(p.lead), order: [DOMESTIC] },
     ],
     sorts: {
       proposal: { value: p => p.proposalNumber, firstDir: 'desc' },
@@ -265,7 +269,7 @@ export default function Proposals() {
       id: 'lead', header: 'Lead',
       cell: p => (
         <>
-          <p className="text-gray-700 dark:text-gray-200">{clientOf(p) ?? plantOf(p) ?? '—'}</p>
+          <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><span className="truncate">{clientOf(p) ?? plantOf(p) ?? '—'}</span><SegmentBadge lead={p.lead} /></p>
           <p className="text-gray-400 dark:text-gray-500">{clientOf(p) ? plantOf(p) ?? '' : ''}</p>
         </>
       ),

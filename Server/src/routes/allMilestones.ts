@@ -17,7 +17,7 @@ router.get('/', async (req: AuthRequest, res: Response): Promise<void> => {
     orderBy: [{ expectedDate: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
     select: {
       id: true, name: true, amount: true, expectedDate: true, sortOrder: true, submittedAt: true, projectId: true,
-      project: { select: { id: true, workOrderNo: true, projectName: true, leadId: true, lead: { select: { id: true, plant: { select: { plantName: true, client: { select: { clientName: true } } } } } } } },
+      project: { select: { id: true, workOrderNo: true, projectName: true, leadId: true, lead: { select: { id: true, expoCountry: true, expoName: true, plant: { select: { plantName: true, client: { select: { clientName: true } } } } } } } },
       invoice: {
         select: {
           id: true, invoiceNumber: true, status: true, amount: true, dueDate: true, nextPaymentDate: true, deletedAt: true,

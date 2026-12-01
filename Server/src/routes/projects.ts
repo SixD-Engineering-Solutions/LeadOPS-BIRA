@@ -21,7 +21,7 @@ export const BILLING_MODES = ['single', 'milestones'] as const
 export const BILLING_STAGES = ['Not Started', 'Advance Received', 'Partial Billing', 'Final Billing', 'Fully Billed'] as const
 
 const projectInclude = {
-  lead: { select: { id: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } },
+  lead: { select: { id: true, expoCountry: true, expoName: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } },
   location: { select: { id: true, city: true, state: true } },
   responsibleUser: { select: { id: true, userName: true, email: true } },
   proposal: { select: { id: true, proposalNumber: true, value: true } },

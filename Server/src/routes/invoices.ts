@@ -34,7 +34,7 @@ async function requireInvoiceWriter(req: AuthRequest, res: Response, next: NextF
 export const INVOICE_STATUSES = ['Draft', 'Sent', 'Partially Paid', 'Paid', 'Overdue'] as const
 
 const invoiceInclude = {
-  project: { select: { id: true, workOrderNo: true, projectName: true, lead: { select: { id: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } } } },
+  project: { select: { id: true, workOrderNo: true, projectName: true, lead: { select: { id: true, expoCountry: true, expoName: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } } } },
   payments: { where: { deletedAt: null }, orderBy: { paymentDate: 'desc' as const }, include: { recordedByUser: { select: { id: true, userName: true, email: true } } } },
   delays: { orderBy: { createdAt: 'desc' as const }, include: { recordedByUser: { select: { id: true, userName: true, email: true } } } },
   milestone: { select: { id: true, name: true, sortOrder: true } },

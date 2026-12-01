@@ -26,6 +26,8 @@ import { TableToolbar, TableFooter, NoMatches, RefreshButton } from '../componen
 import { MenuSelect, PersonChip } from '../components/table/MenuSelect'
 import { RowMenu } from '../components/table/RowMenu'
 import { RelTime } from '../components/table/RelTime'
+import { SegmentBadge } from '../components/SegmentBadge'
+import { COUNTRIES, DOMESTIC, isExpoSource, isInternational, normalizeCountry, segmentOf } from '../lib/segment'
 
 // Fixed status options.
 const STATUSES = ['Cold call', 'Warm', 'Hot', 'Qualified', 'Follow-up', 'Lost'] as const
@@ -35,7 +37,7 @@ const person = (u?: { userName: string | null; email: string } | null) => (u ? u
 const statusOf = (l: Lead) => l.status?.statusName ?? 'Cold call'
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
-const emptyForm = { plantName: '', clientName: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
+const emptyForm = { plantName: '', clientName: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
 const INDIAN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Kept in sync with the server's ALLOWED_EXTENSIONS in routes/documents.ts.
@@ -62,7 +64,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
   const [creating, setCreating] = useState(false)
   const [showCreate, setShowCreate] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors<'plantName' | 'contactEmail' | 'lostReason' | 'bmUserId' | 'assignedToName'>>({})
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors<'plantName' | 'expoName' | 'expoCountry' | 'contactEmail' | 'lostReason' | 'bmUserId' | 'assignedToName'>>({})
   const lookups = useLookups(showCreate)
   const [savingId, setSavingId] = useState<string | null>(null)
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
@@ -119,10 +121,15 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
   // Each problem shows under its own field; the first one gets focus.
   function validate() {
     const errs: typeof fieldErrors = {}
-    if (!form.plantName.trim()) errs.plantName = 'Plant is required.'
+    // The plant is optional — a lead with none is recorded under its client — but one of the two is needed.
+    if (!form.plantName.trim() && !form.clientName.trim()) errs.plantName = 'Enter the client or the plant.'
     // BM and assignee are chosen when a lead is created; afterwards they can be changed but not cleared.
     if (!editing && !form.bmUserId) errs.bmUserId = 'Choose the BM (business manager).'
     if (!editing && !form.assignedToName) errs.assignedToName = 'Choose who this lead is assigned to.'
+    if (isExpoSource(form.sourceName)) {
+      if (!form.expoName.trim()) errs.expoName = 'Which expo was it?'
+      if (!form.expoCountry.trim()) errs.expoCountry = 'Which country did this lead come from?'
+    }
     if (form.contactEmail.trim() && !EMAIL_RE.test(form.contactEmail.trim())) errs.contactEmail = 'Enter an email like name@company.com.'
     if (form.statusName === 'Lost' && form.lostReason.trim().length < 3) errs.lostReason = 'Say why it was lost (at least 3 characters).'
     // Every additional person needs a name; a half-filled row is not ignored.
@@ -189,6 +196,8 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
       verticalName: lead.vertical?.verticalName ?? '',
       sectorName: lead.sector?.sectorName ?? '',
       sourceName: lead.source?.sourceName ?? '',
+      expoName: lead.expoName ?? '',
+      expoCountry: lead.expoCountry ?? '',
       serviceTypeName: lead.serviceType?.serviceTypeName ?? '',
       remark: lead.remark ?? '',
     })
@@ -214,7 +223,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
           plantName: form.plantName, clientName: form.clientName, city: form.city, state: form.state, country: form.country,
           contactName: form.contactName, contactDesignation: form.contactDesignation, contactDepartment: form.contactDepartment, contactEmail: form.contactEmail, contactNumber: form.contactNumber,
           extraContacts: multiContact ? extras.filter(c => c.name.trim() || c.email.trim() || c.phone.trim()) : [],
-          verticalName: form.verticalName, sectorName: form.sectorName, sourceName: form.sourceName, serviceTypeName: form.serviceTypeName,
+          verticalName: form.verticalName, sectorName: form.sectorName, sourceName: form.sourceName, expoName: form.expoName, expoCountry: normalizeCountry(form.expoCountry), serviceTypeName: form.serviceTypeName,
           remark: form.remark.trim() ? form.remark : null,
         },
       })
@@ -238,7 +247,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
     if (!validate()) { focusFirstInvalid(); return }
     setCreating(true)
     try {
-      const { lead } = await api<{ lead: Lead }>('/leads', { method: 'POST', auth: true, body: { ...form, extraContacts: multiContact ? extras.filter(c => c.name.trim()) : [] } })
+      const { lead } = await api<{ lead: Lead }>('/leads', { method: 'POST', auth: true, body: { ...form, expoCountry: normalizeCountry(form.expoCountry), extraContacts: multiContact ? extras.filter(c => c.name.trim()) : [] } })
       setLeads(prev => [lead, ...prev])
       // The lead exists now — attach the chosen documents to it.
       const failed: string[] = []
@@ -345,13 +354,14 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
     id: 'leads',
     rows: leads,
     search: l => [l.plant?.plantName, l.plant?.client?.clientName, l.contact?.contactPersonName, l.plant?.location?.city, l.plant?.location?.state, l.plant?.location?.country, l.vertical?.verticalName,
-      l.sector?.sectorName, l.source?.sourceName, l.serviceType?.serviceTypeName, person(l.assignedToUser), person(l.bmUser), statusOf(l), l.remark].join(' '),
+      l.sector?.sectorName, l.source?.sourceName, l.expoName, l.expoCountry, l.serviceType?.serviceTypeName, person(l.assignedToUser), person(l.bmUser), statusOf(l), l.remark].join(' '),
     views: [
       { id: 'all', label: 'All' },
       ...(!isAdmin && currentUserId ? [{ id: 'mine', label: 'Assigned to me', match: (l: Lead) => l.assignedToUserId === currentUserId }] : []),
       { id: 'open', label: 'Open', match: l => statusOf(l) !== 'Lost' },
       { id: 'unassigned', label: 'Unassigned', match: l => !l.assignedToUserId && statusOf(l) !== 'Lost' },
       { id: 'lost', label: 'Lost', match: l => statusOf(l) === 'Lost' },
+      { id: 'international', label: 'International', match: l => isInternational(l) },
     ],
     filters: [
       { id: 'status', label: 'Status', value: statusOf, order: STATUSES },
@@ -360,6 +370,8 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
       { id: 'vertical', label: 'Vertical', value: l => l.vertical?.verticalName },
       { id: 'bm', label: 'BM', value: l => person(l.bmUser) },
       { id: 'source', label: 'Source', value: l => l.source?.sourceName },
+      { id: 'segment', label: 'Segment', value: segmentOf, order: [DOMESTIC] },
+      { id: 'expo', label: 'Expo', value: l => l.expoName },
     ],
     sorts: {
       plant: { value: l => l.plant?.plantName },
@@ -385,7 +397,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
       id: 'plant', header: 'Client / Plant', sticky: true, className: 'min-w-[240px] max-w-[300px]',
       cell: l => (
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">{l.plant?.client?.clientName ?? l.plant?.plantName ?? '—'}</p>
+          <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100"><span className="truncate">{l.plant?.client?.clientName ?? l.plant?.plantName ?? '—'}</span><SegmentBadge lead={l} /></p>
           <p className="truncate text-xs text-gray-500 dark:text-gray-400">{[l.plant?.plantName, l.contact?.contactPersonName ?? 'No contact', [l.plant?.location?.city, l.plant?.location?.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         </div>
       ),
@@ -531,7 +543,7 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
             <Field label="Client" hint="Suggests existing clients as you type">
               <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" />
             </Field>
-            <Field label="Plant" required error={fieldErrors.plantName}>
+            <Field label="Plant" error={fieldErrors.plantName} hint="Optional — leave blank if there is no separate plant.">
               <input value={form.plantName} onChange={e => { set('plantName')(e); setFieldErrors(p => ({ ...p, plantName: undefined })) }} placeholder="e.g. Bhilai Steel Plant" aria-invalid={!!fieldErrors.plantName || undefined} className={fieldCls(!!fieldErrors.plantName)} />
             </Field>
             {field('City', 'city', 'e.g. Bhilai')}
@@ -605,6 +617,16 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
             <Field label="Source">
               <Combobox value={form.sourceName} onChange={v => setForm(p => ({ ...p, sourceName: v }))} options={lookups.sources} placeholder="e.g. Expo / Reference / Website" noun="source" />
             </Field>
+            {isExpoSource(form.sourceName) && (
+              <div className="grid grid-cols-1 gap-4 rounded-2xl border border-violet-100 bg-violet-50/50 p-3.5 dark:border-violet-500/20 dark:bg-violet-500/5 sm:col-span-2 sm:grid-cols-2">
+                <Field label="Expo" required error={fieldErrors.expoName}>
+                  <input value={form.expoName} onChange={e => { setForm(p => ({ ...p, expoName: e.target.value })); setFieldErrors(p => ({ ...p, expoName: undefined })) }} placeholder="e.g. ADIPEC" aria-invalid={!!fieldErrors.expoName || undefined} className={fieldCls(!!fieldErrors.expoName)} />
+                </Field>
+                <Field label="Country the lead came from" required error={fieldErrors.expoCountry} hint="Any country other than India becomes its own segment, shown separately.">
+                  <Combobox value={form.expoCountry} onChange={v => { setForm(p => ({ ...p, expoCountry: v })); setFieldErrors(p => ({ ...p, expoCountry: undefined })) }} options={COUNTRIES} placeholder="e.g. United Arab Emirates" noun="country" />
+                </Field>
+              </div>
+            )}
             <Field label="Service type">
               <Combobox value={form.serviceTypeName} onChange={v => setForm(p => ({ ...p, serviceTypeName: v }))} options={lookups.serviceTypes} placeholder="e.g. Laser scanning / BIM" noun="service type" />
             </Field>

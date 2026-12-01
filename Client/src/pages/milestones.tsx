@@ -1,3 +1,5 @@
+import { SegmentBadge } from '../components/SegmentBadge'
+import { DOMESTIC, isInternational, segmentOf } from '../lib/segment'
 import { ROLES } from '../lib/roles'
 import type { Role } from '../lib/roles'
 import { useEffect, useMemo, useState } from 'react'
@@ -94,10 +96,12 @@ export default function Milestones({ role }: { role: Role }) {
       { id: 'achieved', label: 'Achieved', match: achieved },
       { id: 'awaiting', label: 'Awaiting payment', match: m => !!m.submittedAt && outstandingOf(m) > 0 },
       { id: 'paid', label: 'Paid', match: m => stageOf(m) === 'Paid' },
+      { id: 'international', label: 'International', match: m => isInternational(m.project.lead) },
     ],
     filters: [
       { id: 'stage', label: 'Stage', value: stageOf, order: STAGES },
       { id: 'client', label: 'Client', value: clientOf },
+      { id: 'segment', label: 'Segment', value: m => segmentOf(m.project.lead), order: [DOMESTIC] },
       { id: 'project', label: 'Project', value: m => `${m.project.workOrderNo} — ${m.project.projectName}` },
     ],
     sorts: {
@@ -121,7 +125,7 @@ export default function Milestones({ role }: { role: Role }) {
         </div>
       ),
     },
-    { id: 'client', header: 'Client', className: 'max-w-[180px]', cell: m => <span className="block truncate text-gray-700 dark:text-gray-200">{clientOf(m) ?? '—'}</span> },
+    { id: 'client', header: 'Client', className: 'max-w-[180px]', cell: m => <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><span className="truncate">{clientOf(m) ?? '—'}</span><SegmentBadge lead={m.project.lead} /></span> },
     { id: 'due', header: 'Due', cell: m => <DueDate ts={m.expectedDate} done={!!m.submittedAt} /> },
     { id: 'amount', header: 'Amount', align: 'right', cell: m => <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{formatINR(m.amount)}</span> },
     {

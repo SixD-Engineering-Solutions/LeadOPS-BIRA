@@ -48,6 +48,9 @@ export type Lead = {
   statusId: string | null
   status?: { id: string; statusName: string; statusCategory: string | null } | null
   remark: string | null
+  /** Expo leads only: which expo, and the country the lead came from (not India = an international segment). */
+  expoName?: string | null
+  expoCountry?: string | null
   lostReason: string | null // required while status is Lost
   createdByUserId: string
   createdByUser?: { id: string; userName: string | null; email: string }
@@ -62,7 +65,7 @@ export type ActivityType = (typeof ACTIVITY_TYPES)[number]
 export type Activity = {
   id: string
   leadId: string
-  lead?: { id: string; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
+  lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
   userId: string
   user?: { id: string; userName: string | null; email: string }
   activityType: string
@@ -80,7 +83,7 @@ export type Proposal = {
   id: string
   proposalNumber: string
   leadId: string
-  lead?: { id: string; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
+  lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
   projectName: string | null
   value: number | null
   submissionDate: string | null
@@ -123,7 +126,7 @@ export type Project = {
   /** The proposal it was won from; its value is the order value invoices can't exceed. */
   proposal?: { id: string; proposalNumber: string; value?: number | null } | null
   leadId: string
-  lead?: { id: string; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
+  lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } }
   projectName: string
   locationId: string | null
   location?: { id: string; city: string; state: string | null } | null
@@ -171,7 +174,7 @@ export type Invoice = {
   id: string
   invoiceNumber: string
   projectId: string
-  project?: { id: string; workOrderNo: string; projectName: string; lead?: { id: string; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } } }
+  project?: { id: string; workOrderNo: string; projectName: string; lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { id: string; plantName: string; client?: { id: string; clientName: string } | null } } }
   amount: number
   invoiceDate: string | null
   dueDate: string | null
@@ -441,6 +444,6 @@ export type MilestoneRow = {
   sortOrder: number
   submittedAt: string | null
   projectId: string
-  project: { id: string; workOrderNo: string; projectName: string; leadId: string; lead?: { id: string; plant?: { plantName: string; client?: { clientName: string } | null } } | null }
+  project: { id: string; workOrderNo: string; projectName: string; leadId: string; lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { plantName: string; client?: { clientName: string } | null } } | null }
   invoice: { id: string; invoiceNumber: string; status: string; amount: number; dueDate: string | null; nextPaymentDate: string | null; payments: { amountReceived: number; paymentDate: string }[] } | null
 }

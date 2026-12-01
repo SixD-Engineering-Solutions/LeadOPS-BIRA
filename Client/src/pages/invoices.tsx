@@ -1,3 +1,5 @@
+import { SegmentBadge } from '../components/SegmentBadge'
+import { DOMESTIC, isInternational, segmentOf } from '../lib/segment'
 import { ROLES } from '../lib/roles'
 import type { Role } from '../lib/roles'
 import { useEffect, useState } from 'react'
@@ -208,10 +210,12 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
       { id: 'outstanding', label: 'Outstanding', match: inv => outstandingOf(inv) > 0 },
       { id: 'overdue', label: 'Overdue', match: isOverdue },
       { id: 'paid', label: 'Paid', match: inv => outstandingOf(inv) <= 0 },
+      { id: 'international', label: 'International', match: inv => isInternational(inv.project?.lead) },
     ],
     filters: [
       { id: 'status', label: 'Status', value: inv => inv.status, order: INVOICE_STATUSES },
       { id: 'client', label: 'Client', value: clientOf },
+      { id: 'segment', label: 'Segment', value: inv => segmentOf(inv.project?.lead), order: [DOMESTIC] },
     ],
     sorts: {
       invoice: { value: inv => inv.invoiceNumber, firstDir: 'desc' },
@@ -241,7 +245,7 @@ export default function Invoices({ isAdmin, role }: { isAdmin: boolean; role: Ro
         </div>
       ),
     },
-    { id: 'client', header: 'Client', className: 'max-w-[180px]', cell: inv => <span className="block truncate text-gray-700 dark:text-gray-200">{clientOf(inv) ?? plantOf(inv) ?? '—'}</span> },
+    { id: 'client', header: 'Client', className: 'max-w-[180px]', cell: inv => <span className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><span className="truncate">{clientOf(inv) ?? plantOf(inv) ?? '—'}</span><SegmentBadge lead={inv.project?.lead} /></span> },
     { id: 'date', header: 'Invoice date', cell: inv => (inv.invoiceDate ? <span className="whitespace-nowrap text-gray-600 dark:text-gray-300" title={formatRelative(inv.invoiceDate)}>{formatDate(inv.invoiceDate)}</span> : <span className="text-gray-300 dark:text-gray-600">—</span>) },
     { id: 'due', header: 'Due', cell: inv => <DueDate ts={inv.dueDate} done={outstandingOf(inv) <= 0} /> },
     { id: 'amount', header: 'Amount', align: 'right', cell: inv => <span className="text-sm font-medium text-gray-800 dark:text-gray-100">{fmtMoney(inv.amount)}</span> },

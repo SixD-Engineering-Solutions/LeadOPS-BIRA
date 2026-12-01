@@ -17,7 +17,7 @@ router.use(authenticate, denyRoles(ROLES.accounts))
 export const PROPOSAL_STATUSES = ['Draft', 'Submitted', 'Proposal submitted', 'Tender submitted', 'Follow-up', 'Negotiation', 'Won', 'Lost', 'Hold'] as const
 
 const proposalInclude = {
-  lead: { select: { id: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } },
+  lead: { select: { id: true, expoCountry: true, expoName: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } },
   createdByUser: { select: { id: true, userName: true, email: true } },
 } as const
 

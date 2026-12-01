@@ -35,6 +35,8 @@ type LeadLike = {
   extraContacts?: { contact: { contactPersonName: string | null } }[]
   remark?: string | null
   lostReason?: string | null
+  expoName?: string | null
+  expoCountry?: string | null
 }
 export const leadSnapshot = (l: LeadLike): Snapshot => ({
   Plant: text(l.plant?.plantName),
@@ -51,6 +53,8 @@ export const leadSnapshot = (l: LeadLike): Snapshot => ({
   Contact: text(l.contact?.contactPersonName),
   'Other contacts': text(l.extraContacts?.map(c => c.contact.contactPersonName).filter(Boolean).join(', ')),
   Remark: text(l.remark),
+  Expo: text(l.expoName),
+  'Expo country': text(l.expoCountry),
   'Reason lost': text(l.lostReason),
 })
 

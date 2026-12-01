@@ -14,6 +14,7 @@ import { formatINR, formatINRCompact, formatCount } from '../lib/format'
 import { formatRelative, formatDateTime } from '../lib/relativeTime'
 import { Drawer } from './Drawer'
 import { StatusBadge, PersonChip } from './table/MenuSelect'
+import { SegmentBadge } from './SegmentBadge'
 import { ErrorBanner } from './ErrorBanner'
 import { SkeletonRows } from './Skeleton'
 
@@ -43,6 +44,7 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
       <div className="flex items-center gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">Lead</span>
         <StatusBadge label={lead.status?.statusName ?? 'Cold call'} tone={LEAD_STATUS_STYLES[lead.status?.statusName ?? ''] ?? DEFAULT_STATUS_STYLE} />
+        <SegmentBadge lead={lead} />
       </div>
       <h2 className="mt-1.5 truncate text-lg font-bold text-gray-900 dark:text-gray-100">{clientName ?? lead.plant?.plantName ?? 'Lead'}</h2>
       {place && <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">{place}</p>}
@@ -160,6 +162,8 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
               <DetailRow label="Vertical" value={lead.vertical?.verticalName} />
               <DetailRow label="Sector" value={lead.sector?.sectorName} />
               <DetailRow label="Source" value={lead.source?.sourceName} />
+              {lead.expoName && <DetailRow label="Expo" value={lead.expoName} />}
+              {lead.expoCountry && <DetailRow label="Country" value={lead.expoCountry} />}
               <DetailRow label="Service type" value={lead.serviceType?.serviceTypeName} />
               {/* No longer captured on new leads; still shown for older ones that have it. */}
               {lead.event && <DetailRow label="Event" value={lead.event.eventName} />}

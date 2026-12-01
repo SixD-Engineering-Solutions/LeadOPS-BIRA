@@ -278,6 +278,11 @@ model Lead {
   statusId         String?        @map("status_id")
   status           LeadStatus?    @relation(fields: [statusId], references: [id])
   remark           String?
+  // Only for a lead whose source is an Expo: which expo, and the country the
+  // lead came from. Any country other than India makes the lead an
+  // international "segment" (see utils/segment.ts), shown apart from the rest.
+  expoName         String?        @map("expo_name")
+  expoCountry      String?        @map("expo_country")
   // Mandatory whenever the status is "Dead" — why the lead was lost. Cleared
   // if the lead is revived. (Proposal.lostReason is the same for "Lost".)
   lostReason       String?        @map("lost_reason")

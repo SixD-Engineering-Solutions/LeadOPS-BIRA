@@ -32,7 +32,7 @@ export function buildTimeline(lead: Lead, r: LeadRecords): TimelineEvent[] {
   const events: TimelineEvent[] = [{
     id: `lead-${lead.id}`, at: lead.createdAt, kind: 'lead',
     title: 'Lead created',
-    meta: [who(lead.createdByUser) && `by ${who(lead.createdByUser)}`, lead.source?.sourceName && `source: ${lead.source.sourceName}`].filter(Boolean).join(' · '),
+    meta: [who(lead.createdByUser) && `by ${who(lead.createdByUser)}`, lead.source?.sourceName && `source: ${lead.source.sourceName}${lead.expoName ? ` (${lead.expoName}${lead.expoCountry ? `, ${lead.expoCountry}` : ''})` : ''}`].filter(Boolean).join(' · '),
   }]
 
   for (const a of r.activities) {

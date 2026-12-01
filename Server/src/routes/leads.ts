@@ -165,7 +165,8 @@ const ASSIGNEE_REQUIRED = 'Choose who this lead is assigned to.'
 
 // POST /leads — accepts typed names; reuses or creates the linked records.
 const createSchema = z.object({
-  plantName: z.string().min(1, 'Plant is required.'),
+  // Optional: a lead with no separate plant is recorded under its client's name.
+  plantName: z.string().optional(),
   clientName: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
@@ -186,6 +187,8 @@ const createSchema = z.object({
   verticalName: z.string().optional(),
   sectorName: z.string().optional(),
   sourceName: z.string().optional(),
+  expoName: z.string().optional(),
+  expoCountry: z.string().optional(),
   serviceTypeName: z.string().optional(),
   bmUserId: z.string().optional(),
   assignedToName: z.string().optional(),
@@ -194,6 +197,13 @@ const createSchema = z.object({
   lostReason: z.string().optional(),
 })
 const clean = (s?: string) => s?.trim() || ''
+
+// A lead from an Expo says which expo and which country it came from; the
+// country (when not India) is what makes it an international segment.
+const isExpoSource = (name?: string | null) => /expo/i.test(name ?? '')
+const PLANT_OR_CLIENT_REQUIRED = 'Enter the client or the plant.'
+const EXPO_NAME_REQUIRED = 'Enter the name of the expo this lead came from.'
+const EXPO_COUNTRY_REQUIRED = 'Enter the country this expo lead came from.'
 
 // A lead marked Lost must say why — required on create and on every change
 // to Lost, and cleared when the lead is revived.
@@ -221,6 +231,18 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     sendError(res, 400, 'Enter a name for every additional contact.')
     return
   }
+  if (!clean(d.plantName) && !clean(d.clientName)) {
+    sendError(res, 400, PLANT_OR_CLIENT_REQUIRED)
+    return
+  }
+  if (isExpoSource(d.sourceName) && !clean(d.expoName)) {
+    sendError(res, 400, EXPO_NAME_REQUIRED)
+    return
+  }
+  if (isExpoSource(d.sourceName) && !clean(d.expoCountry)) {
+    sendError(res, 400, EXPO_COUNTRY_REQUIRED)
+    return
+  }
   if (!clean(d.bmUserId)) {
     sendError(res, 400, BM_REQUIRED)
     return
@@ -237,7 +259,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     const location = clean(d.city) ? await foreLocation(clean(d.city), clean(d.state), clean(d.country)) : null
     const client = clean(d.clientName) ? await foreClient(clean(d.clientName)) : null
-    const plant = await forePlant(clean(d.plantName), location?.id ?? null, client?.id ?? null)
+    const plant = await forePlant(clean(d.plantName) || clean(d.clientName), location?.id ?? null, client?.id ?? null)
     const contact = clean(d.contactName) ? await foreContact(clean(d.contactName), plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null) : null
     // Each extra person is found-or-created like the primary; the same person
     // listed twice (or also as the primary) is only linked once.
@@ -265,6 +287,8 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         verticalId: vertical?.id ?? null,
         sectorId: sector?.id ?? null,
         sourceId: source?.id ?? null,
+        expoName: isExpoSource(d.sourceName) ? clean(d.expoName) : null,
+        expoCountry: isExpoSource(d.sourceName) ? clean(d.expoCountry) : null,
         serviceTypeId: serviceType?.id ?? null,
         bmUserId: bm?.id ?? null,
         assignedToUserId: assigned?.id ?? null,
@@ -321,6 +345,8 @@ const updateSchema = z.object({
   verticalName: z.string().optional(),
   sectorName: z.string().optional(),
   sourceName: z.string().optional(),
+  expoName: z.string().optional(),
+  expoCountry: z.string().optional(),
   serviceTypeName: z.string().optional(),
 })
 type LeadUpdate = z.infer<typeof updateSchema>
@@ -330,8 +356,7 @@ type LeadUpdate = z.infer<typeof updateSchema>
 // rather than renamed under other leads; correcting the *same* plant's client
 // or city, or the same contact's email/phone/designation/department, updates that record.
 // Returns an error message, or null.
-async function applyDetailEdits(existing: { plantId: string; contactId: string | null }, d: LeadUpdate, data: Prisma.LeadUncheckedUpdateInput): Promise<string | null> {
-  if (d.plantName !== undefined && !clean(d.plantName)) return 'Plant is required.'
+async function applyDetailEdits(existing: { plantId: string; contactId: string | null; sourceId: string | null; expoName: string | null; expoCountry: string | null }, d: LeadUpdate, data: Prisma.LeadUncheckedUpdateInput): Promise<string | null> {
   const extras = d.extraContacts?.filter(c => clean(c.name) || clean(c.email) || clean(c.phone))
   if (extras?.some(c => !clean(c.name))) return 'Enter a name for every additional contact.'
 
@@ -347,7 +372,14 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
     if ((state || country) && !city) return 'Enter the city along with the state and country.'
     locationId = city ? (await foreLocation(city, state, country, true)).id : null
   }
-  const newName = d.plantName === undefined ? undefined : clean(d.plantName)
+  // Clearing the plant records the lead under its client's name instead.
+  let plantNameIn = d.plantName
+  if (plantNameIn !== undefined && !clean(plantNameIn)) {
+    const clientName = d.clientName !== undefined ? clean(d.clientName) : plant.clientId ? (await prisma.client.findUnique({ where: { id: plant.clientId } }))?.clientName ?? '' : ''
+    if (!clientName) return PLANT_OR_CLIENT_REQUIRED
+    plantNameIn = clientName
+  }
+  const newName = plantNameIn === undefined ? undefined : clean(plantNameIn)
   if (newName !== undefined && newName.toLowerCase() !== plant.plantName.toLowerCase()) {
     plant = await forePlant(newName, locationId ?? null, clientId ?? null)
   } else {
@@ -395,6 +427,21 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
   if (d.verticalName !== undefined) data.verticalId = clean(d.verticalName) ? (await foreVertical(clean(d.verticalName))).id : null
   if (d.sectorName !== undefined) data.sectorId = clean(d.sectorName) ? (await foreSector(clean(d.sectorName))).id : null
   if (d.sourceName !== undefined) data.sourceId = clean(d.sourceName) ? (await foreSource(clean(d.sourceName))).id : null
+  // Expo details follow the source: kept (and required) while it is an Expo, cleared otherwise.
+  if (d.sourceName !== undefined || d.expoName !== undefined || d.expoCountry !== undefined) {
+    const sourceName = d.sourceName !== undefined ? clean(d.sourceName) : existing.sourceId ? (await prisma.leadSource.findUnique({ where: { id: existing.sourceId } }))?.sourceName ?? '' : ''
+    if (isExpoSource(sourceName)) {
+      const expoName = d.expoName !== undefined ? clean(d.expoName) : existing.expoName ?? ''
+      const expoCountry = d.expoCountry !== undefined ? clean(d.expoCountry) : existing.expoCountry ?? ''
+      if (!expoName) return EXPO_NAME_REQUIRED
+      if (!expoCountry) return EXPO_COUNTRY_REQUIRED
+      data.expoName = expoName
+      data.expoCountry = expoCountry
+    } else {
+      data.expoName = null
+      data.expoCountry = null
+    }
+  }
   if (d.serviceTypeName !== undefined) data.serviceTypeId = clean(d.serviceTypeName) ? (await foreServiceType(clean(d.serviceTypeName))).id : null
   return null
 }

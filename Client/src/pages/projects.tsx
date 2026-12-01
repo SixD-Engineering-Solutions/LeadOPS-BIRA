@@ -1,3 +1,5 @@
+import { SegmentBadge } from '../components/SegmentBadge'
+import { DOMESTIC, isInternational, segmentOf } from '../lib/segment'
 import { ROLES, isAssignableRole } from '../lib/roles'
 import type { Role } from '../lib/roles'
 import { useEffect, useState } from 'react'
@@ -183,12 +185,14 @@ export default function Projects({ role }: { role: Role }) {
       { id: 'owed', label: 'Money owed', match: p => (outstandingOf(p.id) ?? 0) > 0 },
       { id: 'incomplete', label: 'Missing details', match: missing },
       { id: 'completed', label: 'Completed', match: p => p.status === 'Completed' },
+      { id: 'international', label: 'International', match: p => isInternational(p.lead) },
     ],
     filters: [
       { id: 'status', label: 'Status', value: p => p.status, order: PROJECT_STATUSES },
       { id: 'billing', label: 'Billing stage', value: p => p.billingStage, order: BILLING_STAGES },
       { id: 'engineer', label: 'Engineer', value: p => person(p.responsibleUser) },
       { id: 'client', label: 'Client', value: clientOf },
+      { id: 'segment', label: 'Segment', value: p => segmentOf(p.lead), order: [DOMESTIC] },
     ],
     sorts: {
       wo: { value: p => p.workOrderNo, firstDir: 'desc' },
@@ -228,7 +232,7 @@ export default function Projects({ role }: { role: Role }) {
       id: 'lead', header: 'Lead', className: 'max-w-[200px]',
       cell: p => (
         <>
-          <p className="truncate text-gray-700 dark:text-gray-200">{clientOf(p) ?? plantOf(p) ?? '—'}</p>
+          <p className="flex items-center gap-1.5 text-gray-700 dark:text-gray-200"><span className="truncate">{clientOf(p) ?? plantOf(p) ?? '—'}</span><SegmentBadge lead={p.lead} /></p>
           <p className="truncate text-gray-400 dark:text-gray-500">{clientOf(p) ? plantOf(p) ?? '' : ''}</p>
         </>
       ),
