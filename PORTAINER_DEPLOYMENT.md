@@ -228,3 +228,12 @@ uses the disk-backed volume.
 
 Prepared locally only: destination server access, image transfer, deployment,
 and live verification must be completed against the actual target environment.
+
+## Meetings sheet sync (optional)
+
+Pulls the meetings workbooks (e.g. the ADIPEC and Germany / GTC sheets) into the Meetings section, using the same Microsoft credentials as the tracker sync above. Add to the API container's environment:
+
+- `SHEET_SYNC_MEETINGS_URLS` — one or more SharePoint / OneDrive sharing links, comma-separated. Unset = sync off.
+- (testing only) `SHEET_SYNC_MEETINGS_FILES` — workbook paths on the server.
+
+It runs on the same interval as the tracker sync (`SHEET_SYNC_EVERY_MINUTES`); admins also get a "Sync sheets" button on the Meetings page. A person is matched by event + company + name, so re-syncs update rather than duplicate; edits made in the app stay until that row changes in the sheet. The Azure app must be able to read the file (Files.Read.All, or Sites.Selected with the site granted) — a 403 in the run message means it can't. To undo: remove the variable and restart; meetings it created have a `sheet_key`.

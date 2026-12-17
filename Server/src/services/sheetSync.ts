@@ -36,7 +36,7 @@ const STALE_RUN_MS = 30 * 60 * 1000 // a "running" row older than this was cut o
 
 // ─── configuration ──────────────────────────────────────────────────────────
 
-type Source =
+export type Source =
   | { kind: 'graph'; tenantId: string; clientId: string; clientSecret: string; driveId?: string; itemId?: string; shareUrl?: string }
   | { kind: 'file'; path: string }
 
@@ -67,7 +67,7 @@ export function sheetSyncEveryMinutes(): number {
 
 // ─── fetching the workbook ──────────────────────────────────────────────────
 
-class FetchError extends Error {}
+export class FetchError extends Error {}
 
 async function graphToken(s: Extract<Source, { kind: 'graph' }>): Promise<string> {
   if (!s.tenantId || !s.clientId || !s.clientSecret) {

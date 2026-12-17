@@ -4,6 +4,7 @@ import cors from 'cors'
 import helmet from 'helmet'
 import authRoutes from './routes/auth'
 import leadRoutes from './routes/leads'
+import meetingRoutes from './routes/meetings'
 import taskRoutes from './routes/tasks'
 import activityRoutes from './routes/activities'
 import proposalRoutes from './routes/proposals'
@@ -21,6 +22,7 @@ import trackerRoutes from './routes/tracker'
 import trackerRequestRoutes from './routes/trackerRequests'
 import { startFollowUpReminderJob } from './services/reminders'
 import { startSheetSyncJob } from './services/sheetSync'
+import { startMeetingsSyncJob } from './services/sheetMeetings'
 import { sendError } from './utils/errors'
 import { resyncAllLeadsToPipeline } from './utils/pipelineSync'
 import { resyncAllInvoicesToTracker, repairLeadDeletionLeftovers } from './utils/invoiceTrackerSync'
@@ -78,6 +80,7 @@ app.use('/auth', authRoutes)
 app.use('/catalog', catalogRoutes)
 app.use('/activity-log', activityLogRoutes)
 app.use('/leads', leadRoutes)
+app.use('/meetings', meetingRoutes)
 app.use('/tasks', taskRoutes)
 app.use('/activities', activityRoutes)
 app.use('/proposals', proposalRoutes)
@@ -126,6 +129,7 @@ repairLeadDeletionLeftovers()
   console.log(`Server running on http://localhost:${PORT}`)
   startFollowUpReminderJob()
   startSheetSyncJob()
+  startMeetingsSyncJob()
   resyncAllLeadsToPipeline()
     .then(n => console.log(`Pipeline tracker: re-synced ${n} lead(s)`))
     .catch(err => console.error('Pipeline tracker resync failed:', err instanceof Error ? err.message : err))

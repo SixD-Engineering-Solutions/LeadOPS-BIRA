@@ -35,6 +35,8 @@ model User {
   trackerRequestsMade TrackerChangeRequest[] @relation("TrackerRequestRequester")
   trackerRequestsToMe TrackerChangeRequest[] @relation("TrackerRequestAdmin")
   assignedTasks       Task[]         @relation("TaskAssignedTo")
+  meetingsOwned       Meeting[]      @relation("MeetingOwner")
+  meetingsCreated     Meeting[]      @relation("MeetingCreator")
   assignedByMeTasks   Task[]         @relation("TaskAssignedBy")
   activities          Activity[]
   createdProposals    Proposal[]     @relation("ProposalCreatedBy")
@@ -809,4 +811,61 @@ model Counter {
   value Int    @default(0)
 
   @@map("counters")
+}
+
+// ─── Meetings ────────────────────────────────────────────────────────────
+// A person we want to meet (at an expo, on a trip, online) — its own
+// lifecycle, separate from a Lead. Fields follow the ADIPEC and Germany/GTC
+// meeting sheets. Only the person and company are required.
+model Meeting {
+  id              String    @id @default(cuid())
+  personName      String    @map("person_name")
+  company         String
+  designation     String?
+  email           String?
+  phone           String?
+  city            String?
+  country         String?
+  // The expo / trip the meeting belongs to, e.g. "ADIPEC 2026".
+  eventName       String?   @map("event_name")
+  // Booth visit, In-person, Call / message, Virtual call
+  meetingType     String?   @map("meeting_type")
+  // Lifecycle — see MEETING_STATUSES in routes/meetings.ts
+  status          String    @default("Identified")
+  scheduledAt     DateTime? @map("scheduled_at")
+  // Hall / booth / address / call link
+  venue           String?
+  // Status note, outcome and next step.
+  notes           String?
+  nextAction      String?   @map("next_action")
+  nextActionDate  DateTime? @map("next_action_date")
+  ownerUserId     String?   @map("owner_user_id")
+  owner           User?     @relation("MeetingOwner", fields: [ownerUserId], references: [id])
+  // Set only on a meeting the sheet sync created: the person identified by event + company + name, and the row as last applied.
+  sheetKey        String?   @unique @map("sheet_key")
+  sheetHash       String?   @map("sheet_hash")
+  createdByUserId String    @map("created_by_user_id")
+  createdByUser   User      @relation("MeetingCreator", fields: [createdByUserId], references: [id])
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+  deletedAt       DateTime? @map("deleted_at")
+
+  @@index([ownerUserId])
+  @@index([status])
+  @@index([deletedAt])
+  @@map("meetings")
+}
+
+// One run of the Meetings sheet sync (services/sheetMeetings.ts).
+model MeetingSyncRun {
+  id         String    @id @default(cuid())
+  trigger    String
+  userName   String?   @map("user_name")
+  status     String    @default("running")
+  message    String?
+  startedAt  DateTime  @default(now()) @map("started_at")
+  finishedAt DateTime? @map("finished_at")
+
+  @@index([startedAt])
+  @@map("meeting_sync_runs")
 }

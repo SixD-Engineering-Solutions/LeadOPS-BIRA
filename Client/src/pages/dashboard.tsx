@@ -31,6 +31,7 @@ import { useDashboardInsights } from '../hooks/useDashboardInsights'
 import { TargetCard, FunnelCard, AttentionCard } from '../components/dashboard/InsightCards'
 import type { AttentionItem } from '../components/dashboard/InsightCards'
 import { presetTableView } from '../lib/useTableView'
+import { OPEN_NEW_MEETING_KEY } from '../lib/meetingKeys'
 import { api } from '../lib/api'
 import { ROLES, DEFAULT_ROLE } from '../lib/roles'
 import type { Role } from '../lib/roles'
@@ -45,6 +46,7 @@ const PAGES = {
   reports: () => import('./reports'),
   team: () => import('./team'),
   tasks: () => import('./tasks'),
+  meetings: () => import('./meetings'),
   proposals: () => import('./proposals'),
   projects: () => import('./projects'),
   invoices: () => import('./invoices'),
@@ -57,6 +59,7 @@ const Leads = lazy(PAGES.leads)
 const Reports = lazy(PAGES.reports)
 const Team = lazy(PAGES.team)
 const Tasks = lazy(PAGES.tasks)
+const Meetings = lazy(PAGES.meetings)
 const Proposals = lazy(PAGES.proposals)
 const Projects = lazy(PAGES.projects)
 const Invoices = lazy(PAGES.invoices)
@@ -79,6 +82,7 @@ type Module = { key: string; title: string; desc: string; icon: string; action: 
 
 const CORE_MODULES: Module[] = [
   { key: 'lead-gen', title: 'Leads', desc: 'Capture new leads and track the ones assigned to you.', icon: icons.leadGen, action: 'Open', accent: 'from-rose-400 to-orange-400', glow: 'rgba(251,146,60,0.45)' },
+  { key: 'meetings', title: 'Meetings', desc: 'People to meet at expos and on trips, from first intro to follow-up.', icon: icons.meetings, action: 'Open', accent: 'from-sky-400 to-indigo-400', glow: 'rgba(56,189,248,0.45)' },
   { key: 'proposals', title: 'Proposals', desc: 'Quote value and probability, track to Won or Lost.', icon: icons.proposals, action: 'Open', accent: 'from-violet-400 to-fuchsia-400', glow: 'rgba(167,139,250,0.45)' },
   { key: 'projects', title: 'Projects', desc: 'Work orders and execution tracking after order.', icon: icons.projects, action: 'Open', accent: 'from-teal-400 to-emerald-400', glow: 'rgba(45,212,191,0.45)' },
   { key: 'milestones', title: 'Milestones', desc: 'Projects billed in parts: due, achieved and paid.', icon: icons.milestones, action: 'Open', accent: 'from-fuchsia-400 to-violet-400', glow: 'rgba(192,132,252,0.45)' },
@@ -116,7 +120,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
     { label: 'Billing', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'milestones', label: 'Milestones', icon: icons.milestones }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }] },
   ] : [
     { items: [{ key: 'dashboard', label: 'Dashboard', icon: icons.dashboard }] },
-    { label: 'Sales', items: [{ key: 'lead-gen', label: 'Leads', icon: icons.leadGen }, { key: 'proposals', label: 'Proposals', icon: icons.proposals }] },
+    { label: 'Sales', items: [{ key: 'lead-gen', label: 'Leads', icon: icons.leadGen }, { key: 'meetings', label: 'Meetings', icon: icons.meetings }, { key: 'proposals', label: 'Proposals', icon: icons.proposals }] },
     { label: 'Delivery', items: [{ key: 'projects', label: 'Projects', icon: icons.projects }, { key: 'milestones', label: 'Milestones', icon: icons.milestones }, { key: 'invoices', label: 'Invoices', icon: icons.invoices }, { key: 'tasks', label: 'Tasks', icon: icons.tasks }] },
     { label: 'Insights', items: [{ key: 'tracker', label: 'Tracker', icon: icons.tracker }, { key: 'reports', label: 'Reports', icon: icons.reports }] },
     ...(isAdmin ? [{ label: 'Admin', items: [{ key: 'team', label: 'Team', icon: icons.team }, { key: 'cleanup', label: 'Data clean-up', icon: icons.setup }, { key: 'activity', label: 'Activity log', icon: icons.history }] }] : []),
@@ -199,7 +203,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
   const unassignedLeads = useMemo(() => allLeads.filter(l => !l.assignedToUserId), [allLeads])
 
   // These keys render real views; everything else is a demo placeholder.
-  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'leads', 'reports', 'team', 'tasks', 'proposals', 'projects', 'milestones', 'invoices', 'tracker', 'cleanup', 'activity'])
+  const REAL_VIEWS = new Set(['dashboard', 'lead-gen', 'meetings', 'leads', 'reports', 'team', 'tasks', 'proposals', 'projects', 'milestones', 'invoices', 'tracker', 'cleanup', 'activity'])
 
   function openModule(m: { key: string; label?: string; title?: string }) {
     setActive(m.key)
@@ -251,7 +255,9 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
         <Suspense fallback={<PageLoading />}>
 
         {active === 'lead-gen' || active === 'leads' ? (
-          <Leads isAdmin={isAdmin} currentUserId={user.id} />
+          <Leads isAdmin={isAdmin} currentUserId={user.id} onNewMeeting={() => { sessionStorage.setItem(OPEN_NEW_MEETING_KEY, '1'); openModule({ key: 'meetings', label: 'Meetings' }) }} />
+        ) : active === 'meetings' ? (
+          <Meetings isAdmin={isAdmin} currentUserId={user.id} />
         ) : active === 'reports' ? (
           <Reports isAdmin={isAdmin} />
         ) : active === 'activity' && isAdmin ? (

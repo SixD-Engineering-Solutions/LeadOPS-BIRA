@@ -12,6 +12,7 @@ import { CreatePanel } from '../components/CreatePanel'
 import { PAGE_CLASS } from '../lib/pageChrome'
 import { Field } from '../components/form/Field'
 import { Combobox } from '../components/form/Combobox'
+import Segmented from '../components/Segmented'
 import { SearchSelect } from '../components/form/SearchSelect'
 import { inputCls as fieldCls, focusFirstInvalid } from '../lib/formStyles'
 import type { FieldErrors } from '../lib/formStyles'
@@ -46,7 +47,7 @@ type ExtraContact = { name: string; designation: string; department: string; ema
 const emptyExtra: ExtraContact = { name: '', designation: '', department: '', email: '', phone: '' }
 const MAX_EXTRA_CONTACTS = 10
 
-export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: boolean; currentUserId?: string }) {
+export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: { isAdmin?: boolean; currentUserId?: string; onNewMeeting?: () => void }) {
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -539,6 +540,12 @@ export default function Leads({ isAdmin = false, currentUserId }: { isAdmin?: bo
           savingLabel="Saving…"
           error={formError}
         >
+          {!editing && onNewMeeting && (
+            <div className="mb-4">
+              <Segmented label="What are you adding?" size="md" value="lead" options={[{ value: 'lead', label: 'Lead' }, { value: 'meeting', label: 'Meeting' }]} onChange={v => { if (v === 'meeting') { closePanel(); onNewMeeting() } }} />
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Meetings have their own section and lifecycle, separate from leads.</p>
+            </div>
+          )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Client" hint="Suggests existing clients as you type">
               <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" />

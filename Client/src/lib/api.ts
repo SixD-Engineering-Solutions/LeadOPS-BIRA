@@ -447,3 +447,28 @@ export type MilestoneRow = {
   project: { id: string; workOrderNo: string; projectName: string; leadId: string; lead?: { id: string; expoCountry?: string | null; expoName?: string | null; plant?: { plantName: string; client?: { clientName: string } | null } } | null }
   invoice: { id: string; invoiceNumber: string; status: string; amount: number; dueDate: string | null; nextPaymentDate: string | null; payments: { amountReceived: number; paymentDate: string }[] } | null
 }
+
+// ─── Meeting (a person we want to meet — its own lifecycle, separate from a lead) ─
+export type Meeting = {
+  id: string
+  personName: string
+  company: string
+  designation: string | null
+  email: string | null
+  phone: string | null
+  city: string | null
+  country: string | null
+  eventName: string | null
+  meetingType: string | null
+  status: string
+  scheduledAt: string | null
+  venue: string | null
+  notes: string | null
+  nextAction: string | null
+  nextActionDate: string | null
+  ownerUserId: string | null
+  owner?: { id: string; userName: string | null; email: string } | null
+  createdByUserId: string
+  createdAt: string
+  updatedAt: string
+}

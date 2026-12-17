@@ -460,3 +460,10 @@ export function describeWorkbook(buf: Buffer) {
   const sharedStrings = entries['xl/sharedStrings.xml'] ? parseSharedStrings(entries['xl/sharedStrings.xml'].toString('utf8')) : []
   return [...workbookTabs(entries, sharedStrings).entries()].map(([name, sheet]) => ({ name, rows: sheet.size, first: sheet }))
 }
+
+/** Every tab of a workbook as rows of column-letter → text (for other sheet readers, e.g. Meetings). */
+export function readWorkbookTabs(buf: Buffer): Map<string, Sheet> {
+  const entries = readZipEntries(buf)
+  const sharedStrings = entries['xl/sharedStrings.xml'] ? parseSharedStrings(entries['xl/sharedStrings.xml'].toString('utf8')) : []
+  return workbookTabs(entries, sharedStrings)
+}
