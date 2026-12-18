@@ -25,7 +25,7 @@ type Entry = {
   entityId: string
   label: string
   leadId: string | null
-  action: 'created' | 'updated' | 'deleted' | 'payment' | 'payment voided'
+  action: 'created' | 'updated' | 'deleted' | 'payment' | 'payment voided' | 'payment missed'
   summary: string | null
   changes: Change[]
 }
@@ -37,7 +37,11 @@ const ACTION: Record<Entry['action'], { label: string; tone: string }> = {
   deleted: { label: 'Deleted', tone: BADGE_TONES.rose },
   payment: { label: 'Payment logged', tone: BADGE_TONES.violet },
   'payment voided': { label: 'Payment voided', tone: BADGE_TONES.amber },
+  'payment missed': { label: 'Payment missed', tone: BADGE_TONES.rose },
 }
+// An entity or action this page doesn't know yet (e.g. from a newer server) shows as-is instead of crashing the page.
+const entityLabel = (e: string) => (ENTITY as Record<string, string>)[e] ?? e
+const actionMeta = (a: string) => (ACTION as Record<string, { label: string; tone: string }>)[a] ?? { label: a, tone: BADGE_TONES.gray }
 const ACTION_ORDER = Object.values(ACTION).map(a => a.label)
 const SHOWN = 3
 const dateTime = (ts: string) => new Date(ts).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
@@ -89,7 +93,7 @@ export default function ActivityLog() {
   const view = useTableView<Entry>({
     id: 'activity-log',
     rows: entries,
-    search: e => [e.userName, e.label, ENTITY[e.entity], ACTION[e.action].label, e.summary, ...e.changes.flatMap(c => [c.field, c.from, c.to])].join(' '),
+    search: e => [e.userName, e.label, entityLabel(e.entity), actionMeta(e.action).label, e.summary, ...e.changes.flatMap(c => [c.field, c.from, c.to])].join(' '),
     views: [
       { id: 'all', label: 'All' },
       { id: 'today', label: 'Today', match: e => new Date(e.at).getTime() >= startOfToday() },
@@ -98,9 +102,9 @@ export default function ActivityLog() {
     ],
     filters: [
       { id: 'who', label: 'Who', value: e => e.userName },
-      { id: 'type', label: 'Record', value: e => ENTITY[e.entity], order: Object.values(ENTITY) },
+      { id: 'type', label: 'Record', value: e => entityLabel(e.entity), order: Object.values(ENTITY) },
       { id: 'lead', label: 'Lead', value: e => (e.entity === 'lead' ? e.label : '') },
-      { id: 'action', label: 'Action', value: e => ACTION[e.action].label, order: ACTION_ORDER },
+      { id: 'action', label: 'Action', value: e => actionMeta(e.action).label, order: ACTION_ORDER },
     ],
     sorts: {
       when: { value: e => new Date(e.at).getTime(), firstDir: 'desc' },
@@ -126,7 +130,7 @@ export default function ActivityLog() {
       id: 'record', header: 'Record', className: 'min-w-[220px] max-w-[320px]',
       cell: e => (
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{ENTITY[e.entity]}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">{entityLabel(e.entity)}</p>
           {e.leadId ? (
             <button type="button" onClick={ev => { ev.stopPropagation(); openRecord(e) }} className="block max-w-full truncate text-left text-sm font-medium text-gray-900 outline-none hover:text-orange-600 focus-visible:ring-2 focus-visible:ring-orange-300 dark:text-gray-100 dark:hover:text-orange-300">
               {e.label}
@@ -134,7 +138,7 @@ export default function ActivityLog() {
           ) : <p className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">{e.label}</p>}
         </div>
       ),
-      exportValue: e => `${ENTITY[e.entity]}: ${e.label}`,
+      exportValue: e => `${entityLabel(e.entity)}: ${e.label}`,
     },
     {
       id: 'what', header: 'What happened', className: 'min-w-[280px] max-w-[460px]',
@@ -144,7 +148,7 @@ export default function ActivityLog() {
         return (
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <StatusBadge label={ACTION[e.action].label} tone={ACTION[e.action].tone} />
+              <StatusBadge label={actionMeta(e.action).label} tone={actionMeta(e.action).tone} />
               {e.summary && <span className="text-xs text-gray-500 dark:text-gray-400">{e.summary}</span>}
             </div>
             {list.length > 0 && <ul className="space-y-0.5">{list.map(c => <ChangeLine key={c.field} c={c} created={created} />)}</ul>}
@@ -156,7 +160,7 @@ export default function ActivityLog() {
           </div>
         )
       },
-      exportValue: e => [ACTION[e.action].label, e.summary, ...e.changes.map(c => e.action === 'created' ? `${c.field}: ${c.to}` : `${c.field}: ${c.from ?? 'empty'} → ${c.to ?? 'empty'}`)].filter(Boolean).join('; '),
+      exportValue: e => [actionMeta(e.action).label, e.summary, ...e.changes.map(c => e.action === 'created' ? `${c.field}: ${c.to}` : `${c.field}: ${c.from ?? 'empty'} → ${c.to ?? 'empty'}`)].filter(Boolean).join('; '),
     },
   ]
 

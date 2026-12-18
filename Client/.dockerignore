@@ -3,3 +3,6 @@ dist
 .env
 .env.*
 *.log
+
+# Meeting sheets used as references — contain contact details, must not be served publicly.
+public/*.xlsx
