@@ -1,18 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, getToken, BASE_URL, LEAD_SYNC_EVENT, TASK_SYNC_EVENT, ACTIVITY_SYNC_EVENT, PROPOSAL_SYNC_EVENT, PROJECT_SYNC_EVENT, INVOICE_SYNC_EVENT, NOTIFICATION_EVENT } from '../lib/api'
 import type { Notification } from '../lib/api'
-import { ErrorBanner } from './ErrorBanner'
-import { EmptyState } from './EmptyState'
+import { NotificationPanel, KindTile } from './NotificationPanel'
+import { describe } from '../lib/notificationDisplay'
+import { useEscapeStack } from '../lib/useEscapeStack'
 
 const bellPath = 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'
-
-function timeAgo(iso: string): string {
-  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000))
-  if (s < 60) return 'just now'
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
-  return `${Math.floor(s / 86400)}d ago`
-}
 
 export default function NotificationBell() {
   const [notifications, setNotifications] = useState<Notification[]>([])
@@ -95,6 +88,8 @@ export default function NotificationBell() {
     }
   }, [])
 
+  useEscapeStack(() => setOpen(false), open)
+
   // Close dropdown on outside click.
   useEffect(() => {
     function onClick(e: MouseEvent) {
@@ -138,58 +133,35 @@ export default function NotificationBell() {
         </button>
 
         {open && (
-          <div className="absolute right-0 z-20 mt-2 w-80 rounded-2xl border border-gray-100 bg-white shadow-lg dark:border-gray-800 dark:bg-gray-900">
-            <div className="flex items-center justify-between border-b border-gray-100 px-4 py-3 dark:border-gray-800">
-              <span className="text-sm font-bold text-gray-900 dark:text-gray-100">Notifications</span>
-              <div className="flex items-center gap-3">
-                {unread > 0 && (
-                  <button onClick={markAllRead} className="text-xs font-medium text-orange-500 hover:text-orange-600 dark:text-orange-400 dark:hover:text-orange-300">Mark all read</button>
-                )}
-                {notifications.length > 0 && (
-                  <button onClick={clearAll} className="text-xs font-medium text-gray-400 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300">Clear all</button>
-                )}
-              </div>
-            </div>
-            <div className="max-h-96 overflow-y-auto">
-              {loadError ? (
-                <ErrorBanner message={loadError} onRetry={loadNotifications} />
-              ) : notifications.length === 0 ? (
-                <EmptyState compact icon="bell" title="You’re all caught up" message="Lead assignments, tasks and follow-up reminders will show up here." />
-              ) : (
-                notifications.map(n => (
-                  <button
-                    key={n.id}
-                    onClick={() => !n.isRead && markRead(n.id)}
-                    className={`flex w-full items-start gap-2 border-b border-gray-50 px-4 py-3 text-left transition hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800 ${n.isRead ? '' : 'bg-orange-50/50 dark:bg-orange-950/30'}`}
-                  >
-                    {!n.isRead && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" />}
-                    <span className={n.isRead ? 'ml-4' : ''}>
-                      <span className="block text-sm text-gray-800 dark:text-gray-200">{n.message}</span>
-                      <span className="mt-0.5 block text-xs text-gray-400 dark:text-gray-400">{timeAgo(n.createdAt)}</span>
-                    </span>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
+          <NotificationPanel
+            notifications={notifications}
+            loadError={loadError}
+            onRetry={loadNotifications}
+            onMarkRead={markRead}
+            onMarkAllRead={markAllRead}
+            onClearAll={clearAll}
+          />
         )}
       </div>
 
       {/* toast pop-ups */}
-      <div className="fixed right-6 top-20 z-50 flex w-80 flex-col gap-2">
-        {toasts.map(t => (
-          <div key={t.id} className="rounded-xl border border-orange-200 bg-white p-3.5 shadow-lg transition dark:border-orange-900 dark:bg-gray-900">
-            <div className="flex items-start gap-2">
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-rose-400 to-orange-400 text-white">
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d={bellPath} />
-                </svg>
-              </span>
-              <p className="text-sm text-gray-800 dark:text-gray-200">{t.message}</p>
-              <button onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))} className="ml-auto text-gray-300 hover:text-gray-500 dark:text-gray-600 dark:hover:text-gray-400">✕</button>
+      <div className="pointer-events-none fixed right-3 top-20 z-50 flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2 sm:right-6" role="status" aria-live="polite">
+        {/* the open panel already lists a new alert, so no pop-up over it */}
+        {!open && toasts.map(t => {
+          const d = describe(t.message)
+          return (
+            <div key={t.id} className="fade-in pointer-events-auto flex items-start gap-3 rounded-2xl border border-gray-200/80 bg-white p-3.5 shadow-xl shadow-gray-900/10 dark:border-gray-800 dark:bg-gray-900 dark:shadow-black/40">
+              <KindTile kind={d.kind} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold text-gray-900 dark:text-gray-100">{d.title}</p>
+                <p className="mt-0.5 line-clamp-3 break-words text-[13px] leading-snug text-gray-600 dark:text-gray-300">{d.detail}</p>
+              </div>
+              <button type="button" aria-label="Dismiss" onClick={() => setToasts(prev => prev.filter(x => x.id !== t.id))} className="-mr-1 -mt-1 rounded-lg p-1 text-gray-300 outline-none hover:bg-gray-100 hover:text-gray-500 focus-visible:ring-2 focus-visible:ring-orange-300 dark:text-gray-600 dark:hover:bg-gray-800 dark:hover:text-gray-400">
+                <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+              </button>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </>
   )
