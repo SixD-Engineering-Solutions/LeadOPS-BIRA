@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { adminToken, api, createTestLead, projectDetails, deleteLead, dbRows } from './helpers'
 
-// PROP-/WO-/INV- numbers (utils/sequence.ts): the next number is one more
+// PROP-/WO- numbers and UP/<FY>/nn invoice numbers (utils/sequence.ts): the next number is one more
 // than the highest still in use, so deleting the newest records — or a whole
 // lead with its proposal, project and invoices — frees their numbers for the
 // next ones. Numbers are still never handed out twice, even at the same moment.
@@ -60,5 +60,22 @@ describe('Document numbering', () => {
     const numbers = created.map(r => num(r.body.proposal.proposalNumber)).sort((x, y) => x - y)
     expect(new Set(numbers).size).toBe(10)
     expect(numbers[9] - numbers[0]).toBe(9) // consecutive, no gaps
+  })
+
+  it('numbers invoices like the sheet — UP/<financial year>/<serial> — carrying on from its highest', async () => {
+    const m = new Date(Date.now() + 5.5 * 3600_000)
+    const start = m.getUTCMonth() >= 3 ? m.getUTCFullYear() : m.getUTCFullYear() - 1
+    const fy = `${start}-${String(start + 1).slice(2)}`
+    // A row as the sheet import would leave it, far above anything in use.
+    const [{ id }] = await dbRows<{ id: string }>(
+      `INSERT INTO invoice_register_items (id, sort_order, invoice_number, updated_at) VALUES ('vt' || md5(random()::text), 99999, $1, now()) RETURNING id`,
+      [`UP/${fy}/900`],
+    )
+    try {
+      const deal = await fullDeal('Vitest numbering invoice')
+      expect(deal.invoice).toBe(`UP/${fy}/901`)
+    } finally {
+      await dbRows('DELETE FROM invoice_register_items WHERE id = $1', [id])
+    }
   })
 })

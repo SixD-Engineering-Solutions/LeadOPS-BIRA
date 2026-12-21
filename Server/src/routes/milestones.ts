@@ -5,7 +5,7 @@ import { authenticate, AuthRequest } from '../middleware/authenticate'
 import { getAccess, projectScope } from '../utils/access'
 import { broadcastInvoiceUpdate, broadcastProjectUpdate } from '../services/notify'
 import { notifyMilestoneSubmitted } from '../services/billingHandoff'
-import { nextSequenceNumber, TX_OPTS } from '../utils/sequence'
+import { nextInvoiceNumber, TX_OPTS } from '../utils/sequence'
 import { sendError } from '../utils/errors'
 import { syncLeadToPipeline, syncTrackerBestEffort } from '../utils/pipelineSync'
 import { syncInvoiceToTracker } from '../utils/invoiceTrackerSync'
@@ -130,7 +130,7 @@ router.post('/:id/submit', async (req: AuthRequest, res: Response): Promise<void
       if (m.submittedAt) throw new ValidationError('This milestone was already submitted.')
       const amount = Number(m.amount)
       await assertWithinOrderValue(tx, project.id, amount)
-      const invoiceNumber = await nextSequenceNumber(tx, 'invoice', 'INV')
+      const invoiceNumber = await nextInvoiceNumber(tx)
       const inv = await tx.invoice.create({
         data: { invoiceNumber, projectId: project.id, amount, invoiceDate: new Date(), dueDate: m.expectedDate ?? null, createdByUserId: req.userId! },
         include: { project: { select: { id: true, workOrderNo: true, projectName: true, lead: { select: { id: true } } } } },

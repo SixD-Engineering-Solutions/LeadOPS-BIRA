@@ -5,7 +5,7 @@ import { Prisma } from '../generated/prisma/client'
 import { authenticate, requireAdmin, AuthRequest } from '../middleware/authenticate'
 import { getAccess, canAccessProject, canManageInvoices, invoiceScope, Access } from '../utils/access'
 import { broadcastInvoiceUpdate } from '../services/notify'
-import { nextSequenceNumber, TX_OPTS } from '../utils/sequence'
+import { nextInvoiceNumber, TX_OPTS } from '../utils/sequence'
 import { sendError } from '../utils/errors'
 import { syncLeadToPipeline, syncTrackerBestEffort } from '../utils/pipelineSync'
 import { syncInvoiceToTracker } from '../utils/invoiceTrackerSync'
@@ -173,7 +173,7 @@ router.post('/', requireInvoiceWriter, async (req: AuthRequest, res: Response): 
     // same reasoning in projects.ts/proposals.ts.
     const invoice = await prisma.$transaction(async tx => {
       await assertWithinOrderValue(tx, d.projectId, d.amount)
-      const invoiceNumber = await nextSequenceNumber(tx, 'invoice', 'INV')
+      const invoiceNumber = await nextInvoiceNumber(tx, d.invoiceDate ?? new Date())
       const created = await tx.invoice.create({
         data: {
           invoiceNumber,
