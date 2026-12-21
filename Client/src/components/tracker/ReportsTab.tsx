@@ -13,7 +13,7 @@ import Segmented from '../Segmented'
 import {
   FY_MONTHS, STATUS_GROUPS, STATUS_COLORS, DSO_COLORS, PAYMENT_COLORS,
   outcomeOfStatus, groupOfStatus, outcomeColor, round2, dsoLabel, paymentLabel,
-  trackerFyStart, fyLabel, monthlyInvoiced, sectorMonthly, fyMonthOf, inSector, unplacedInvoices, summaryGapNote,
+  trackerFyStart, fyLabel, monthlyInvoiced, sectorMonthly, fyMonthOf, sectorResolver, unplacedInvoices, candidateInvoices, summaryGapNote,
 } from '../../lib/trackerReports'
 
 function countBy<T>(items: T[], keyOf: (item: T) => string): { name: string; value: number }[] {
@@ -221,7 +221,8 @@ export default function ReportsTab({ leadStatuses, view: chosenView }: { leadSta
     fyTarget: s.fyTarget,
   }))
   const sectorNames = sectorPerformance.map(s => s.sector)
-  const unplaced = unplacedInvoices(register, sectorNames)
+  const resolver = sectorResolver(register, sectorNames)
+  const unplaced = unplacedInvoices(register, resolver)
   const dsoBreakdown = countBy(register, dsoLabel)
   const paymentBreakdown = countBy(register, paymentLabel)
 
@@ -237,9 +238,9 @@ export default function ReportsTab({ leadStatuses, view: chosenView }: { leadSta
     setDetail({ kind: 'invoices', title: `Invoiced in ${m.label} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(invoicedByMonth[m.key], rows, unplaced) })
   }
   const selectSector = (sector: string) => {
-    const rows = register.filter(r => inSector(r, sector, sectorNames) && r.invoiceDate && fyMonthOf(r.invoiceDate, fyStart))
+    const rows = register.filter(r => resolver.isIn(r, sector) && r.invoiceDate && fyMonthOf(r.invoiceDate, fyStart))
     const total = sectorPerformance.find(s => s.sector === sector)?.fyTotal ?? 0
-    setDetail({ kind: 'invoices', title: `${sector} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(total, rows, unplaced) })
+    setDetail({ kind: 'invoices', title: `${sector} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(total, rows, unplaced), candidates: candidateInvoices(register, resolver, fyStart, null, sector) })
   }
   const selectDso = (name: string) => setDetail({ kind: 'invoices', title: `Collection status: ${name}`, rows: register.filter(r => dsoLabel(r) === name) })
   const selectPayment = (name: string) => setDetail({ kind: 'invoices', title: `Payment received: ${name}`, rows: register.filter(r => paymentLabel(r) === name) })

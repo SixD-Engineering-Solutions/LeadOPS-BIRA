@@ -9,7 +9,7 @@ import type { ChartDetail } from './ChartDetail'
 import {
   FY_MONTHS, FY_QUARTERS, OUTCOMES, STATUS_COLORS, DSO_COLORS, PAYMENT_COLORS,
   outcomeOfStatus, groupOfStatus, expectedClosePeriod, fyMonthOf, trackerFyStart, fyLabel,
-  dsoLabel, paymentLabel, monthlyInvoiced, sectorMonthly, round2, inSector, unplacedInvoices, summaryGapNote,
+  dsoLabel, paymentLabel, monthlyInvoiced, sectorMonthly, round2, sectorResolver, unplacedInvoices, candidateInvoices, summaryGapNote,
 } from '../../lib/trackerReports'
 import type { FyMonthKey, StatusGroup } from '../../lib/trackerReports'
 
@@ -349,18 +349,21 @@ export default function ComparisonView({ pipeline, summary, register, leadStatus
   const invoicesIn = (ps: Period[]) => invoiceMonth.filter(x => x.month && ps.some(p => p.months.includes(x.month!))).map(x => x.row)
   const selectInvoices = (test: (row: InvoiceRegisterItem, category: string) => boolean) => (p: Period, category: string | null) =>
     setDetail({ kind: 'invoices', title: titleOf(p, category), rows: invoicesIn([p]).filter(r => category == null || test(r, category)) })
+  const resolver = sectorResolver(register, sectors.map(s => s.sector))
+  const unplacedRegister = unplacedInvoices(register, resolver)
   const selectInvoicedPeriod = (index: number) => {
     const p = periods[index]
     if (!p) return
     const rows = invoicesIn([p])
-    setDetail({ kind: 'invoices', title: `Invoiced in ${p.label} · ${fy}`, rows, note: summaryGapNote(sumMonths(invoiced, p), rows, unplacedInvoices(register, sectors.map(s => s.sector))) })
+    setDetail({ kind: 'invoices', title: `Invoiced in ${p.label} · ${fy}`, rows, note: summaryGapNote(sumMonths(invoiced, p), rows, unplacedRegister) })
   }
   const selectSectorCell = (sector: string | null, p: Period | null) => {
     const ps = p ? [p] : periods
-    const rows = invoicesIn(ps).filter(r => sector == null || inSector(r, sector, sectors.map(s => s.sector)))
+    const rows = invoicesIn(ps).filter(r => sector == null || resolver.isIn(r, sector))
     const months = sector == null ? invoiced : sectors.find(s => s.sector === sector)!.months
     const amount = round2(ps.reduce((sum, q) => sum + sumMonths(months, q), 0))
-    setDetail({ kind: 'invoices', title: [sector ?? 'All sectors', p?.label, fy].filter(Boolean).join(' · '), rows, note: summaryGapNote(amount, rows, unplacedInvoices(register, sectors.map(s => s.sector))) })
+    setDetail({ kind: 'invoices', title: [sector ?? 'All sectors', p?.label, fy].filter(Boolean).join(' · '), rows, note: summaryGapNote(amount, rows, unplacedRegister),
+      candidates: sector == null ? undefined : candidateInvoices(register, resolver, fyStart, p ? p.months : null, sector) })
   }
 
   return (

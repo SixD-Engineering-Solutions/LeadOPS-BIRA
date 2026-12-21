@@ -148,24 +148,52 @@ export function monthlyInvoiced(summary: InvoiceSectorSummary[]): Record<FyMonth
 // Sector names are typed by hand in the sheet, so compare them loosely.
 export const sameSector = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
 
-// The sector an invoice counts under. The register's Sector cell is the
-// answer; when it's blank, a Service type that names one of the summary's
-// sectors (SixDX is both) stands in for it, so a missed cell doesn't make the
-// invoice vanish from every sector's list. null = can't be placed.
-export function sectorOf(r: InvoiceRegisterItem, knownSectors: string[]): string | null {
-  if (r.sector?.trim()) return r.sector.trim()
-  const service = r.serviceType?.trim()
-  return service && knownSectors.some(s => sameSector(s, service)) ? service : null
+// Which sector an invoice counts under, for the click-throughs. The register's
+// Sector cell is the answer. Blank, it falls back to (1) a Service type that
+// names one of the summary's sectors (SixDX is both), then (2) the sector all
+// of the same client's other invoices share — never a guess between two. A
+// missed cell then doesn't make an invoice vanish from every sector's list;
+// anything still unplaced is reported by unplacedInvoices.
+const clientKey = (r: InvoiceRegisterItem) => (r.client ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+export function sectorResolver(register: InvoiceRegisterItem[], knownSectors: string[]) {
+  const byClient = new Map<string, Set<string>>()
+  for (const r of register) {
+    const key = clientKey(r), sector = r.sector?.trim()
+    if (!key || !sector) continue
+    byClient.set(key, (byClient.get(key) ?? new Set()).add(sector.toLowerCase()))
+  }
+  const named = (name: string) => knownSectors.find(s => sameSector(s, name))
+  const sectorOf = (r: InvoiceRegisterItem): string | null => {
+    if (r.sector?.trim()) return r.sector.trim()
+    const service = r.serviceType?.trim()
+    if (service && named(service)) return named(service)!
+    const shared = byClient.get(clientKey(r))
+    return shared?.size === 1 ? named([...shared][0]) ?? [...shared][0] : null
+  }
+  return { sectorOf, isIn: (r: InvoiceRegisterItem, sector: string) => sameSector(sectorOf(r), sector) }
 }
-export const inSector = (r: InvoiceRegisterItem, sector: string, knownSectors: string[]) => sameSector(sectorOf(r, knownSectors), sector)
+export type SectorResolver = ReturnType<typeof sectorResolver>
 
 // Register invoices that no chart can place — and so no click-through lists —
 // because the sheet leaves out their sector or their invoice date.
-export function unplacedInvoices(register: InvoiceRegisterItem[], knownSectors: string[]) {
+export function unplacedInvoices(register: InvoiceRegisterItem[], resolver: SectorResolver) {
   return {
-    noSector: register.filter(r => !sectorOf(r, knownSectors)),
+    noSector: register.filter(r => !resolver.sectorOf(r)),
     noDate: register.filter(r => !r.invoiceDate),
   }
+}
+
+// Register invoices that might account for a sector figure the list falls
+// short of: those with no sector that were invoiced in the months clicked,
+// and — for a whole-sector click — that sector's invoices with no date.
+// months = null means the whole financial year.
+export function candidateInvoices(register: InvoiceRegisterItem[], resolver: SectorResolver, fyStart: number, months: FyMonthKey[] | null, sector: string): InvoiceRegisterItem[] {
+  return register.filter(r => {
+    const when = r.invoiceDate ? fyMonthOf(r.invoiceDate, fyStart) : null
+    const inRange = when != null && (months == null || months.includes(when))
+    if (!resolver.sectorOf(r)) return inRange
+    return months == null && !r.invoiceDate && resolver.isIn(r, sector)
+  })
 }
 
 // The invoiced amounts come from the sector summary, which the sheet keeps
@@ -175,12 +203,14 @@ export function unplacedInvoices(register: InvoiceRegisterItem[], knownSectors: 
 export function summaryGapNote(summaryAmount: number, rows: InvoiceRegisterItem[], unplaced?: ReturnType<typeof unplacedInvoices>): string | undefined {
   const listed = round2(rows.reduce((s, r) => s + (r.invoiceAmountLakhs ?? 0), 0))
   if (Math.abs(listed - summaryAmount) < 0.01) return undefined
+  const eg = [...new Set([...(unplaced?.noSector ?? []), ...(unplaced?.noDate ?? [])])].slice(0, 4)
+    .map(r => [r.client?.trim(), r.invoiceNumber?.trim()].filter(Boolean).join(' ') || 'an unnamed row').join('; ')
   const missing = [
     unplaced?.noSector.length ? `${unplaced.noSector.length} with no sector` : '',
     unplaced?.noDate.length ? `${unplaced.noDate.length} with no invoice date` : '',
   ].filter(Boolean)
   const why = missing.length
-    ? ` ${formatCount(new Set([...unplaced!.noSector, ...unplaced!.noDate]).size)} register entries can't be placed on a chart (${missing.join(', ')}) — fill those in the sheet and they'll be listed.`
+    ? ` ${formatCount(new Set([...unplaced!.noSector, ...unplaced!.noDate]).size)} register entries can't be placed on a chart (${missing.join(', ')}) — fill those in the sheet and they'll be listed. For example: ${eg}.`
     : ' The sheet keeps the two separately, so they can differ.'
   return `The chart shows ${formatLakhs(summaryAmount)} from the sector summary; the invoices in the register below total ${formatLakhs(listed)}.${why}`
 }
