@@ -337,6 +337,7 @@ function InvoicesTab({ editor }: { editor: RowEditor }) {
     { id: 'paymentDate', header: 'Payment date', cell: r => fmtDate(r.paymentDate) },
     { id: 'po', header: 'PO / WO number', cell: r => clip(r.poNumber, 'max-w-[170px]') },
     { id: 'orderValue', header: 'Order value', align: 'right', cell: r => fmtLakhs(r.orderValueLakhs) },
+    { id: 'sector', header: 'Sector', cell: r => (text(r.sector) ? clip(r.sector, 'max-w-[130px]') : <span className="text-amber-600 dark:text-amber-400" title="No sector in the sheet — this invoice may be missing from the sector charts">Missing</span>) },
     { id: 'service', header: 'Service type', cell: r => clip(r.serviceType, 'max-w-[150px]') },
     { id: 'bm', header: 'BM owner', cell: r => (text(r.bmOwner) ? <PersonChip name={text(r.bmOwner)} /> : dash) },
     { id: 'manager', header: 'Current manager', cell: r => fmtText(r.currentManager) },

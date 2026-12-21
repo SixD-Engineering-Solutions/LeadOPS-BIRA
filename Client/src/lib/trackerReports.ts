@@ -1,7 +1,7 @@
 import type { InvoiceRegisterItem, InvoiceSectorSummary, LeadStatus } from './api'
 import { pipelineStageOf, outcomeOf, STAGE_GROUP } from './pipelineStatus'
 import type { Outcome, StatusGroup } from './pipelineStatus'
-import { formatLakhs } from './format'
+import { formatLakhs, formatCount } from './format'
 
 export { STATUS_GROUPS } from './pipelineStatus'
 export type { StatusGroup } from './pipelineStatus'
@@ -148,11 +148,39 @@ export function monthlyInvoiced(summary: InvoiceSectorSummary[]): Record<FyMonth
 // Sector names are typed by hand in the sheet, so compare them loosely.
 export const sameSector = (a: string | null, b: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
 
+// The sector an invoice counts under. The register's Sector cell is the
+// answer; when it's blank, a Service type that names one of the summary's
+// sectors (SixDX is both) stands in for it, so a missed cell doesn't make the
+// invoice vanish from every sector's list. null = can't be placed.
+export function sectorOf(r: InvoiceRegisterItem, knownSectors: string[]): string | null {
+  if (r.sector?.trim()) return r.sector.trim()
+  const service = r.serviceType?.trim()
+  return service && knownSectors.some(s => sameSector(s, service)) ? service : null
+}
+export const inSector = (r: InvoiceRegisterItem, sector: string, knownSectors: string[]) => sameSector(sectorOf(r, knownSectors), sector)
+
+// Register invoices that no chart can place — and so no click-through lists —
+// because the sheet leaves out their sector or their invoice date.
+export function unplacedInvoices(register: InvoiceRegisterItem[], knownSectors: string[]) {
+  return {
+    noSector: register.filter(r => !sectorOf(r, knownSectors)),
+    noDate: register.filter(r => !r.invoiceDate),
+  }
+}
+
 // The invoiced amounts come from the sector summary, which the sheet keeps
 // separately from its invoice register — so the invoices listed for a value
-// don't always add up to it. Says so when they don't.
-export function summaryGapNote(summaryAmount: number, rows: InvoiceRegisterItem[]): string | undefined {
+// don't always add up to it. Says so when they don't, and, when `unplaced`
+// is given, names the likeliest reason: invoices missing a sector or date.
+export function summaryGapNote(summaryAmount: number, rows: InvoiceRegisterItem[], unplaced?: ReturnType<typeof unplacedInvoices>): string | undefined {
   const listed = round2(rows.reduce((s, r) => s + (r.invoiceAmountLakhs ?? 0), 0))
   if (Math.abs(listed - summaryAmount) < 0.01) return undefined
-  return `The chart shows ${formatLakhs(summaryAmount)} from the sector summary; the invoices in the register below total ${formatLakhs(listed)}. The sheet keeps the two separately, so they can differ.`
+  const missing = [
+    unplaced?.noSector.length ? `${unplaced.noSector.length} with no sector` : '',
+    unplaced?.noDate.length ? `${unplaced.noDate.length} with no invoice date` : '',
+  ].filter(Boolean)
+  const why = missing.length
+    ? ` ${formatCount(new Set([...unplaced!.noSector, ...unplaced!.noDate]).size)} register entries can't be placed on a chart (${missing.join(', ')}) — fill those in the sheet and they'll be listed.`
+    : ' The sheet keeps the two separately, so they can differ.'
+  return `The chart shows ${formatLakhs(summaryAmount)} from the sector summary; the invoices in the register below total ${formatLakhs(listed)}.${why}`
 }

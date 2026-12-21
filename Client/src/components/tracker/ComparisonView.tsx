@@ -9,7 +9,7 @@ import type { ChartDetail } from './ChartDetail'
 import {
   FY_MONTHS, FY_QUARTERS, OUTCOMES, STATUS_COLORS, DSO_COLORS, PAYMENT_COLORS,
   outcomeOfStatus, groupOfStatus, expectedClosePeriod, fyMonthOf, trackerFyStart, fyLabel,
-  dsoLabel, paymentLabel, monthlyInvoiced, sectorMonthly, round2, sameSector, summaryGapNote,
+  dsoLabel, paymentLabel, monthlyInvoiced, sectorMonthly, round2, inSector, unplacedInvoices, summaryGapNote,
 } from '../../lib/trackerReports'
 import type { FyMonthKey, StatusGroup } from '../../lib/trackerReports'
 
@@ -353,14 +353,14 @@ export default function ComparisonView({ pipeline, summary, register, leadStatus
     const p = periods[index]
     if (!p) return
     const rows = invoicesIn([p])
-    setDetail({ kind: 'invoices', title: `Invoiced in ${p.label} · ${fy}`, rows, note: summaryGapNote(sumMonths(invoiced, p), rows) })
+    setDetail({ kind: 'invoices', title: `Invoiced in ${p.label} · ${fy}`, rows, note: summaryGapNote(sumMonths(invoiced, p), rows, unplacedInvoices(register, sectors.map(s => s.sector))) })
   }
   const selectSectorCell = (sector: string | null, p: Period | null) => {
     const ps = p ? [p] : periods
-    const rows = invoicesIn(ps).filter(r => sector == null || sameSector(r.sector, sector))
+    const rows = invoicesIn(ps).filter(r => sector == null || inSector(r, sector, sectors.map(s => s.sector)))
     const months = sector == null ? invoiced : sectors.find(s => s.sector === sector)!.months
     const amount = round2(ps.reduce((sum, q) => sum + sumMonths(months, q), 0))
-    setDetail({ kind: 'invoices', title: [sector ?? 'All sectors', p?.label, fy].filter(Boolean).join(' · '), rows, note: summaryGapNote(amount, rows) })
+    setDetail({ kind: 'invoices', title: [sector ?? 'All sectors', p?.label, fy].filter(Boolean).join(' · '), rows, note: summaryGapNote(amount, rows, unplacedInvoices(register, sectors.map(s => s.sector))) })
   }
 
   return (

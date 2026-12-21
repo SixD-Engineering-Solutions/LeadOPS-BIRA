@@ -13,7 +13,7 @@ import Segmented from '../Segmented'
 import {
   FY_MONTHS, STATUS_GROUPS, STATUS_COLORS, DSO_COLORS, PAYMENT_COLORS,
   outcomeOfStatus, groupOfStatus, outcomeColor, round2, dsoLabel, paymentLabel,
-  trackerFyStart, fyLabel, monthlyInvoiced, sectorMonthly, fyMonthOf, sameSector, summaryGapNote,
+  trackerFyStart, fyLabel, monthlyInvoiced, sectorMonthly, fyMonthOf, inSector, unplacedInvoices, summaryGapNote,
 } from '../../lib/trackerReports'
 
 function countBy<T>(items: T[], keyOf: (item: T) => string): { name: string; value: number }[] {
@@ -220,6 +220,8 @@ export default function ReportsTab({ leadStatuses, view: chosenView }: { leadSta
     fyTotal: round2(FY_MONTHS.reduce((sum, m) => sum + s.months[m.key], 0)),
     fyTarget: s.fyTarget,
   }))
+  const sectorNames = sectorPerformance.map(s => s.sector)
+  const unplaced = unplacedInvoices(register, sectorNames)
   const dsoBreakdown = countBy(register, dsoLabel)
   const paymentBreakdown = countBy(register, paymentLabel)
 
@@ -232,12 +234,12 @@ export default function ReportsTab({ leadStatuses, view: chosenView }: { leadSta
     const m = FY_MONTHS[index]
     if (!m) return
     const rows = register.filter(r => r.invoiceDate && fyMonthOf(r.invoiceDate, fyStart) === m.key)
-    setDetail({ kind: 'invoices', title: `Invoiced in ${m.label} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(invoicedByMonth[m.key], rows) })
+    setDetail({ kind: 'invoices', title: `Invoiced in ${m.label} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(invoicedByMonth[m.key], rows, unplaced) })
   }
   const selectSector = (sector: string) => {
-    const rows = register.filter(r => sameSector(r.sector, sector) && r.invoiceDate && fyMonthOf(r.invoiceDate, fyStart))
+    const rows = register.filter(r => inSector(r, sector, sectorNames) && r.invoiceDate && fyMonthOf(r.invoiceDate, fyStart))
     const total = sectorPerformance.find(s => s.sector === sector)?.fyTotal ?? 0
-    setDetail({ kind: 'invoices', title: `${sector} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(total, rows) })
+    setDetail({ kind: 'invoices', title: `${sector} · ${fyLabel(fyStart)}`, rows, note: summaryGapNote(total, rows, unplaced) })
   }
   const selectDso = (name: string) => setDetail({ kind: 'invoices', title: `Collection status: ${name}`, rows: register.filter(r => dsoLabel(r) === name) })
   const selectPayment = (name: string) => setDetail({ kind: 'invoices', title: `Payment received: ${name}`, rows: register.filter(r => paymentLabel(r) === name) })
