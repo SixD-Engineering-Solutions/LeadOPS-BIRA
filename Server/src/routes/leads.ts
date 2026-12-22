@@ -12,6 +12,7 @@ import { syncInvoiceToTracker } from '../utils/invoiceTrackerSync'
 import { logActivity, leadSnapshot, leadLabel } from '../utils/auditLog'
 import { sendError } from '../utils/errors'
 import { findSameName } from '../utils/names'
+import { normalizeWebsite, WEBSITE_INVALID } from '../utils/website'
 
 const router = Router()
 // Accounts work from the project onwards; the sales side isn't theirs.
@@ -19,7 +20,7 @@ router.use(authenticate, denyRoles(ROLES.accounts))
 
 // Related data attached to every lead we return, with only display-relevant fields.
 const leadInclude = {
-  plant: { select: { id: true, plantName: true, companyName: true, plantCode: true, client: { select: { id: true, clientName: true } }, location: { select: { id: true, city: true, state: true, country: true, address: true } } } },
+  plant: { select: { id: true, plantName: true, companyName: true, plantCode: true, client: { select: { id: true, clientName: true, website: true } }, location: { select: { id: true, city: true, state: true, country: true, address: true } } } },
   vertical: { select: { id: true, verticalName: true } },
   sector: { select: { id: true, sectorName: true } },
   source: { select: { id: true, sourceName: true } },
@@ -35,10 +36,15 @@ const leadInclude = {
   status: { select: { id: true, statusName: true, statusCategory: true } },
 } as const
 
-// Employees only see leads currently assigned to them — never another
-// employee's leads, even ones they themselves created or handed off; admins
-// see everything.
+// Employees see leads assigned to them, plus (read-only) ones they created or
+// handed off, so they can follow what became of them. Never anyone else's;
+// admins see everything.
 function visibilityFilter(userId: string | undefined) {
+  return { OR: [{ assignedToUserId: userId }, { createdByUserId: userId }, { assignedByUserId: userId }] }
+}
+
+// Changing a lead is still limited to whoever it is assigned to right now.
+function editFilter(userId: string | undefined) {
   return { assignedToUserId: userId }
 }
 
@@ -168,6 +174,8 @@ const createSchema = z.object({
   // Optional: a lead with no separate plant is recorded under its client's name.
   plantName: z.string().optional(),
   clientName: z.string().optional(),
+  // The client's website — saved on the client, so every lead of theirs shows it.
+  website: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
   country: z.string().optional(),
@@ -235,6 +243,15 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     sendError(res, 400, PLANT_OR_CLIENT_REQUIRED)
     return
   }
+  const website = normalizeWebsite(d.website)
+  if (website === null) {
+    sendError(res, 400, WEBSITE_INVALID)
+    return
+  }
+  if (website && !clean(d.clientName)) {
+    sendError(res, 400, 'Enter the client to save its website.')
+    return
+  }
   if (isExpoSource(d.sourceName) && !clean(d.expoName)) {
     sendError(res, 400, EXPO_NAME_REQUIRED)
     return
@@ -258,7 +275,9 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
   }
   try {
     const location = clean(d.city) ? await foreLocation(clean(d.city), clean(d.state), clean(d.country)) : null
-    const client = clean(d.clientName) ? await foreClient(clean(d.clientName)) : null
+    let client = clean(d.clientName) ? await foreClient(clean(d.clientName)) : null
+    // A blank website never wipes the one already saved for an existing client.
+    if (client && website && client.website !== website) client = await prisma.client.update({ where: { id: client.id }, data: { website } })
     const plant = await forePlant(clean(d.plantName) || clean(d.clientName), location?.id ?? null, client?.id ?? null)
     const contact = clean(d.contactName) ? await foreContact(clean(d.contactName), plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null) : null
     // Each extra person is found-or-created like the primary; the same person
@@ -327,6 +346,7 @@ const updateSchema = z.object({
   lostReason: z.string().optional(),
   plantName: z.string().optional(),
   clientName: z.string().optional(),
+  website: z.string().optional(),
   city: z.string().optional(),
   state: z.string().optional(),
   country: z.string().optional(),
@@ -392,6 +412,18 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
   }
   if (plant.id !== existing.plantId) data.plantId = plant.id
 
+  // The website belongs to the client, not the lead: saving it changes it for every lead of that client.
+  if (d.website !== undefined) {
+    const website = normalizeWebsite(d.website)
+    if (website === null) return WEBSITE_INVALID
+    if (plant.clientId) {
+      const current = await prisma.client.findUnique({ where: { id: plant.clientId }, select: { website: true } })
+      if ((current?.website ?? '') !== website) await prisma.client.update({ where: { id: plant.clientId }, data: { website: website || null } })
+    } else if (website) {
+      return 'Enter the client to save its website.'
+    }
+  }
+
   const contactFields = d.contactName !== undefined || d.contactDesignation !== undefined || d.contactDepartment !== undefined || d.contactEmail !== undefined || d.contactNumber !== undefined
   let primaryId = existing.contactId
   if (contactFields) {
@@ -456,7 +488,7 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   // a lead that's currently assigned to them; admins can change any.
   const admin = await isAdmin(req.userId)
   const existing = await prisma.lead.findFirst({
-    where: { id: String(req.params.id), deletedAt: null, ...(admin ? {} : visibilityFilter(req.userId)) },
+    where: { id: String(req.params.id), deletedAt: null, ...(admin ? {} : editFilter(req.userId)) },
     include: { status: { select: { statusName: true } } },
   })
   if (!existing) {

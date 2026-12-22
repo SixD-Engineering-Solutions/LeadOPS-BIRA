@@ -38,7 +38,7 @@ const person = (u?: { userName: string | null; email: string } | null) => (u ? u
 const statusOf = (l: Lead) => l.status?.statusName ?? 'Cold call'
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
-const emptyForm = { plantName: '', clientName: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
+const emptyForm = { plantName: '', clientName: '', website: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
 const INDIAN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Kept in sync with the server's ALLOWED_EXTENSIONS in routes/documents.ts.
@@ -186,6 +186,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       ...emptyForm,
       plantName: lead.plant?.plantName ?? '',
       clientName: lead.plant?.client?.clientName ?? '',
+      website: lead.plant?.client?.website ?? '',
       city: lead.plant?.location?.city ?? '',
       state: lead.plant?.location?.state ?? '',
       country: lead.plant?.location?.country ?? '',
@@ -221,7 +222,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       const { lead } = await api<{ lead: Lead }>(`/leads/${editing.id}`, {
         method: 'PATCH', auth: true,
         body: {
-          plantName: form.plantName, clientName: form.clientName, city: form.city, state: form.state, country: form.country,
+          plantName: form.plantName, clientName: form.clientName, website: form.website, city: form.city, state: form.state, country: form.country,
           contactName: form.contactName, contactDesignation: form.contactDesignation, contactDepartment: form.contactDepartment, contactEmail: form.contactEmail, contactNumber: form.contactNumber,
           extraContacts: multiContact ? extras.filter(c => c.name.trim() || c.email.trim() || c.phone.trim()) : [],
           verticalName: form.verticalName, sectorName: form.sectorName, sourceName: form.sourceName, expoName: form.expoName, expoCountry: normalizeCountry(form.expoCountry), serviceTypeName: form.serviceTypeName,
@@ -297,6 +298,9 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
     else changeStatus(lead.id, statusName)
   }
 
+  // Employees can view leads they handed off, but only the current assignee (or an admin) can change them.
+  const canChange = (l: Lead) => isAdmin || !currentUserId || l.assignedToUserId === currentUserId
+
   async function reassign(id: string, assignedToUserId: string, undoable = true) {
     const before = leads.find(l => l.id === id)?.assignedToUserId ?? ''
     setSavingId(id)
@@ -359,6 +363,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
     views: [
       { id: 'all', label: 'All' },
       ...(currentUserId ? [{ id: 'mine', label: 'Assigned to me', match: (l: Lead) => l.assignedToUserId === currentUserId }] : []),
+      ...(currentUserId ? [{ id: 'handed', label: 'Handed off by me', match: (l: Lead) => l.assignedToUserId !== currentUserId && (l.createdByUserId === currentUserId || l.assignedByUserId === currentUserId) }] : []),
       { id: 'open', label: 'Open', match: l => statusOf(l) !== 'Lost' },
       { id: 'unassigned', label: 'Unassigned', match: l => !l.assignedToUserId && statusOf(l) !== 'Lost' },
       { id: 'lost', label: 'Lost', match: l => statusOf(l) === 'Lost' },
@@ -423,6 +428,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
             options={STATUSES.map(s => ({ value: s, label: s }))}
             toneOf={statusStyle}
             busy={savingId === l.id}
+            disabled={!canChange(l)}
             onChange={v => onStatusSelect(l, v)}
           />
           {l.lostReason && <p className="mt-1 max-w-[180px] truncate text-[11px] text-rose-500 dark:text-rose-400" title={l.lostReason}>Lost: {l.lostReason}</p>}
@@ -438,6 +444,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
           value={l.assignedToUserId ?? ''}
           options={employeeOptions}
           busy={savingId === l.id}
+          disabled={!canChange(l)}
           onChange={v => reassign(l.id, v)}
         />
       ),
@@ -453,6 +460,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
           value={l.bmUserId ?? ''}
           options={bmOptionsFor(l)}
           busy={savingId === l.id}
+          disabled={!canChange(l)}
           onChange={v => setBm(l.id, v)}
         />
       ),
@@ -499,7 +507,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
                   label={l.plant?.plantName ?? 'lead'}
                   actions={[
                     { label: 'Open lead', onSelect: () => setSelectedLead(l) },
-                    { label: 'Edit lead', disabled: savingId === l.id, onSelect: () => openEdit(l) },
+                    { label: 'Edit lead', disabled: savingId === l.id || !canChange(l), onSelect: () => openEdit(l) },
                     isAdmin && { label: 'Delete lead', danger: true, disabled: savingId === l.id, onSelect: () => removeLead(l) },
                   ]}
                 />
@@ -553,6 +561,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
             <Field label="Plant" error={fieldErrors.plantName} hint="Optional — leave blank if there is no separate plant.">
               <input value={form.plantName} onChange={e => { set('plantName')(e); setFieldErrors(p => ({ ...p, plantName: undefined })) }} placeholder="e.g. Bhilai Steel Plant" aria-invalid={!!fieldErrors.plantName || undefined} className={fieldCls(!!fieldErrors.plantName)} />
             </Field>
+            {field('Client website', 'website', 'e.g. www.sail.co.in', 'sm:col-span-2')}
             {field('City', 'city', 'e.g. Bhilai')}
             <label className="flex flex-col gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
               State

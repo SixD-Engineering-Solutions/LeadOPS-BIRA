@@ -130,6 +130,7 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
             <DetailSection title="Plant">
               <DetailRow label="Name" value={lead.plant?.plantName} />
               <DetailRow label="Client" value={lead.plant?.client?.clientName} />
+              <DetailRow label="Website" value={lead.plant?.client?.website?.replace(/^https?:\/\//, '')} href={lead.plant?.client?.website ?? undefined} newTab />
               <DetailRow label="Company" value={lead.plant?.companyName} />
               <DetailRow label="Plant code" value={lead.plant?.plantCode} />
               <DetailRow label="City" value={lead.plant?.location?.city} />
@@ -262,13 +263,13 @@ function BulletNote({ label, value }: { label: string; value?: string | null }) 
   )
 }
 
-function DetailRow({ label, value, href }: { label: string; value?: string | null; href?: string }) {
+function DetailRow({ label, value, href, newTab }: { label: string; value?: string | null; href?: string; newTab?: boolean }) {
   if (!value) return null
   return (
     <div className="flex items-start justify-between gap-3 text-sm">
       <span className="shrink-0 text-gray-500 dark:text-gray-400">{label}</span>
       {href ? (
-        <a href={href} className="truncate text-right font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300">{value}</a>
+        <a href={href} {...(newTab && { target: '_blank', rel: 'noopener noreferrer' })} className="truncate text-right font-medium text-orange-600 hover:text-orange-700 dark:text-orange-400 dark:hover:text-orange-300">{value}</a>
       ) : (
         <span className="truncate text-right font-medium text-gray-900 dark:text-gray-100">{value}</span>
       )}

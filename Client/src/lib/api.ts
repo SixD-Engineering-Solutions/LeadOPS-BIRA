@@ -24,7 +24,7 @@ export type EmployeeUser = { id: string; userName: string | null; email: string;
 export type Lead = {
   id: string
   plantId: string
-  plant?: { id: string; plantName: string; companyName: string | null; plantCode: string | null; client?: { id: string; clientName: string } | null; location?: { id: string; city: string; state: string | null; country: string | null; address: string | null } }
+  plant?: { id: string; plantName: string; companyName: string | null; plantCode: string | null; client?: { id: string; clientName: string; website?: string | null } | null; location?: { id: string; city: string; state: string | null; country: string | null; address: string | null } }
   verticalId: string | null
   vertical?: { id: string; verticalName: string } | null
   sectorId: string | null
