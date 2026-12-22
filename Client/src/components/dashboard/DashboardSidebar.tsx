@@ -18,6 +18,13 @@ const BADGE_TONE = {
 } as const
 const DOT_TONE = { rose: 'bg-rose-500', amber: 'bg-amber-500' } as const
 
+// Groups a person hasn't opened or closed themselves start folded when they hold the
+// less-used pages. The group you are in is always open, and a folded group still
+// shows a count when something inside needs attention.
+const FOLDED_BY_DEFAULT = ['Insights', 'Admin']
+const FOLD_KEY = 'leadops.sidebar.groups'
+const loadFolds = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) ?? '{}') } catch { return {} } }
+
 // The app's left navigation: logo, the modules in groups (with a count on
 // anything that needs attention), and the signed-in person's menu at the
 // bottom. Always open on a desktop — the person can fold it to icons
@@ -43,6 +50,12 @@ export function DashboardSidebar({
   const narrow = collapsed && !mobileNavOpen
   const isAdmin = role === 'admin'
   const [profileAnchor, setProfileAnchor] = useState<HTMLElement | null>(null)
+  const [folds, setFolds] = useState<Record<string, boolean>>(loadFolds)
+  const toggleFold = (label: string, nowFolded: boolean) => setFolds(prev => {
+    const next = { ...prev, [label]: !nowFolded }
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(next)) } catch { /* not remembered */ }
+    return next
+  })
 
   return (
     <>
@@ -61,6 +74,17 @@ export function DashboardSidebar({
         <div className={`flex h-16 shrink-0 items-center gap-2 border-b border-gray-100 dark:border-gray-800 ${narrow ? 'justify-center px-2' : 'px-5'}`}>
           <LogoMark size={32} />
           {!narrow && <span className="text-lg font-bold tracking-tight">LeadOps</span>}
+          {!narrow && (
+            <button
+              type="button"
+              onClick={onToggleCollapsed}
+              aria-label="Collapse sidebar"
+              title="Collapse sidebar"
+              className="ml-auto hidden rounded-lg p-1.5 text-gray-400 outline-none transition hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-orange-300 md:block dark:hover:bg-gray-800 dark:hover:text-gray-200"
+            >
+              <Icon d={icons.chevronLeft} className="h-4 w-4" />
+            </button>
+          )}
           <button onClick={onCloseMobileNav} className="ml-auto rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 md:hidden dark:hover:bg-gray-800 dark:hover:text-gray-300" aria-label="Close menu">
             <Icon d={icons.close} className="h-5 w-5" />
           </button>
@@ -68,24 +92,49 @@ export function DashboardSidebar({
 
         {/* nav */}
         <nav className={`flex-1 overflow-y-auto py-3 ${narrow ? 'px-2' : 'px-3'}`}>
-          {groups.map((g, gi) => (
-            <div key={g.label ?? gi} className={gi > 0 ? 'mt-4' : ''}>
-              {g.label && (narrow
-                ? <div className="mx-auto mb-2 h-px w-6 bg-gray-200 dark:bg-gray-800" aria-hidden="true" />
-                : <p className="px-3 pb-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{g.label}</p>)}
-              <ul className="flex flex-col gap-0.5">
-                {g.items.map(item => (
-                  <li key={item.key}>
-                    <NavButton item={item} active={active === item.key} narrow={narrow} badge={badges[item.key]} onSelect={() => onSelect(item)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          {groups.map((g, gi) => {
+            const hasActive = g.items.some(i => i.key === active)
+            const foldable = !!g.label && !narrow
+            const folded = foldable && !hasActive && (folds[g.label!] ?? FOLDED_BY_DEFAULT.includes(g.label!))
+            const attention = g.items.map(i => badges[i.key]).filter((b): b is NavBadge => !!b)
+            const attentionCount = attention.reduce((n, b) => n + b.count, 0)
+            return (
+              <div key={g.label ?? gi} className={gi > 0 ? (narrow ? 'mt-3' : 'mt-2') : ''}>
+                {g.label && (narrow
+                  ? <div className="mx-auto mb-2 h-px w-6 bg-gray-200 dark:bg-gray-800" aria-hidden="true" />
+                  : (
+                    <button
+                      type="button"
+                      onClick={() => !hasActive && toggleFold(g.label!, folded)}
+                      aria-expanded={!folded}
+                      disabled={hasActive}
+                      className="group/gh flex w-full items-center gap-1.5 rounded-lg px-3 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-gray-500 outline-none transition enabled:hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-orange-300 disabled:cursor-default dark:text-gray-400 dark:enabled:hover:text-gray-200"
+                    >
+                      <span className="flex-1">{g.label}</span>
+                      {folded && attentionCount > 0 && (
+                        <span className={`rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums normal-case tracking-normal ${BADGE_TONE[attention[0].tone]}`}>{attentionCount}</span>
+                      )}
+                      {!hasActive && (
+                        <svg className={`h-3 w-3 shrink-0 opacity-60 transition-transform ${folded ? '-rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M5.3 7.3a1 1 0 011.4 0L10 10.6l3.3-3.3a1 1 0 111.4 1.4l-4 4a1 1 0 01-1.4 0l-4-4a1 1 0 010-1.4z" clipRule="evenodd" /></svg>
+                      )}
+                    </button>
+                  ))}
+                {!folded && (
+                  <ul className="flex flex-col gap-px">
+                    {g.items.map(item => (
+                      <li key={item.key}>
+                        <NavButton item={item} active={active === item.key} narrow={narrow} badge={badges[item.key]} onSelect={() => onSelect(item)} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )
+          })}
         </nav>
 
         {/* fold toggle — desktop only */}
-        <div className={`hidden shrink-0 md:block ${narrow ? 'px-2' : 'px-3'} pb-1`}>
+        {narrow && <div className="hidden shrink-0 px-2 pb-1 md:block">
           <button
             type="button"
             onClick={onToggleCollapsed}
@@ -94,9 +143,8 @@ export function DashboardSidebar({
             className={`flex w-full items-center rounded-xl py-2 text-xs font-medium text-gray-400 outline-none transition hover:bg-gray-50 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-orange-300 dark:hover:bg-gray-800 dark:hover:text-gray-200 ${narrow ? 'justify-center' : 'gap-3 px-3'}`}
           >
             <Icon d={icons.chevronLeft} className={`h-4 w-4 shrink-0 transition-transform ${narrow ? 'rotate-180' : ''}`} />
-            {!narrow && 'Collapse'}
           </button>
-        </div>
+        </div>}
 
         {/* signed-in person: profile + sign out */}
         <div className="shrink-0 border-t border-gray-100 p-2 dark:border-gray-800">
@@ -162,13 +210,13 @@ function NavButton({ item, active, narrow, badge, onSelect }: { item: NavItem; a
         onBlur={hide}
         aria-current={active ? 'page' : undefined}
         aria-label={narrow ? `${item.label}${badge ? ` — ${badge.title}` : ''}` : undefined}
-        className={`relative flex w-full items-center rounded-xl py-2 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-orange-300
+        className={`relative flex w-full items-center rounded-lg py-1.5 text-sm font-medium outline-none transition focus-visible:ring-2 focus-visible:ring-orange-300
           ${narrow ? 'justify-center px-2' : 'gap-3 px-3'}
           ${active
-            ? 'bg-gradient-to-r from-rose-50 to-orange-50 text-orange-600 dark:from-rose-950/40 dark:to-orange-950/40 dark:text-orange-400'
-            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-gray-100'}`}
+            ? 'bg-orange-50 text-orange-700 before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-full before:bg-orange-500 dark:bg-orange-500/10 dark:text-orange-300'
+            : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800/70 dark:hover:text-gray-100'}`}
       >
-        <Icon d={item.icon} className={`h-5 w-5 shrink-0 ${active ? 'text-orange-500 dark:text-orange-400' : 'text-gray-400 dark:text-gray-400'}`} />
+        <Icon d={item.icon} className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-orange-500 dark:text-orange-400' : 'text-gray-400 dark:text-gray-400'}`} />
         {!narrow && <span className="min-w-0 flex-1 truncate text-left">{item.label}</span>}
         {badge && !narrow && (
           <span title={badge.title} className={`shrink-0 rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums ${BADGE_TONE[badge.tone]}`}>{badge.count}</span>

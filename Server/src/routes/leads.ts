@@ -101,11 +101,14 @@ async function foreLocation(city: string, state = '', country = '', exact = fals
   const found = await prisma.location.findFirst({ where: { city: ci(city), ...(exact ? { state: null } : {}), ...countryMatch } })
   return found ? withCountry(found) : prisma.location.create({ data: { city, ...(country && { country }) } })
 }
+// Clients and plants are matched on the exact spelling, capitals included:
+// "FrIJNS Group" and "FRIJNS Group" are two different entries, so a typo can be
+// corrected by simply entering the right spelling (it never snaps back to the typo).
 async function foreClient(name: string) {
-  return (await prisma.client.findFirst({ where: { clientName: ci(name) } })) ?? prisma.client.create({ data: { clientName: name } })
+  return (await prisma.client.findFirst({ where: { clientName: name } })) ?? prisma.client.create({ data: { clientName: name } })
 }
 async function forePlant(name: string, locationId: string | null, clientId: string | null) {
-  const found = await prisma.plant.findFirst({ where: { plantName: ci(name) } })
+  const found = await prisma.plant.findFirst({ where: { plantName: name } })
   if (found) {
     const data: { locationId?: string; clientId?: string } = {}
     if (locationId && !found.locationId) data.locationId = locationId

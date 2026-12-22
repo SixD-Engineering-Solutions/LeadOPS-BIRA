@@ -17,6 +17,15 @@ type View = Pick<TableView<unknown>, 'views' | 'view' | 'setView' | 'query' | 's
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any table's columns
 export function TableToolbar({ view, noun, placeholder, exportCsv, children }: { view: View; noun: string; placeholder: string; exportCsv?: { filename: string; columns: Column<any>[] }; children?: ReactNode }) {
   const showing = view.matching.length
+  // A table with many filters shows the first few; the rest sit behind 'More filters'
+  // (and open by themselves while one of them is in use).
+  const [moreOpen, setMoreOpen] = useState(false)
+  const FOLD_AFTER = 4
+  const folds = view.facets.filter(f => f.options.length > 0).length > FOLD_AFTER + 1
+  const shown = folds ? view.facets.slice(0, FOLD_AFTER) : view.facets
+  const hidden = folds ? view.facets.slice(FOLD_AFTER) : []
+  const hiddenInUse = hidden.reduce((n, f) => n + (f.selected.length > 0 ? 1 : 0), 0)
+  const showHidden = moreOpen || hiddenInUse > 0
   return (
     <div className="border-b border-gray-100 dark:border-gray-800">
       {view.views.length > 1 && (
@@ -35,7 +44,7 @@ export function TableToolbar({ view, noun, placeholder, exportCsv, children }: {
                 }`}
               >
                 {v.label}
-                <span className={`rounded-full px-1.5 py-px text-[10px] tabular-nums ${active ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400'}`}>
+                <span className={`rounded-full px-1.5 py-px text-[11px] tabular-nums ${active ? 'bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300' : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400'}`}>
                   {formatCount(v.count)}
                 </span>
               </button>
@@ -45,7 +54,7 @@ export function TableToolbar({ view, noun, placeholder, exportCsv, children }: {
       )}
 
       <div className="flex flex-wrap items-center gap-2 px-5 py-3">
-        <label className="relative w-full sm:w-64">
+        <label className="relative w-full sm:w-72">
           <span className="sr-only">Search {noun}</span>
           <svg className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path fillRule="evenodd" d="M8.5 3a5.5 5.5 0 014.38 8.82l3.65 3.65a1 1 0 01-1.42 1.42l-3.65-3.65A5.5 5.5 0 118.5 3zm0 2a3.5 3.5 0 100 7 3.5 3.5 0 000-7z" clipRule="evenodd" />
@@ -60,7 +69,18 @@ export function TableToolbar({ view, noun, placeholder, exportCsv, children }: {
           />
         </label>
 
-        {view.facets.map(f => <FilterMenu key={f.id} facet={f} onChange={values => view.setFilter(f.id, values)} />)}
+        {shown.map(f => <FilterMenu key={f.id} facet={f} onChange={values => view.setFilter(f.id, values)} />)}
+        {hidden.length > 0 && showHidden && hidden.map(f => <FilterMenu key={f.id} facet={f} onChange={values => view.setFilter(f.id, values)} />)}
+        {hidden.length > 0 && hiddenInUse === 0 && (
+          <button
+            type="button"
+            onClick={() => setMoreOpen(o => !o)}
+            aria-expanded={moreOpen}
+            className="rounded-lg px-2 py-1.5 text-xs font-medium text-gray-500 outline-none hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-orange-300 dark:text-gray-400 dark:hover:text-gray-200"
+          >
+            {moreOpen ? 'Fewer filters' : 'More filters'}
+          </button>
+        )}
 
         {view.isFiltered && (
           <button type="button" onClick={view.clearFilters} className="rounded-lg px-2 py-1.5 text-xs font-medium text-gray-500 outline-none hover:text-gray-800 focus-visible:ring-2 focus-visible:ring-orange-300 dark:text-gray-400 dark:hover:text-gray-200">
@@ -239,7 +259,7 @@ function FilterMenu({ facet, onChange }: { facet: Facet; onChange: (values: stri
                     {on && <svg className="h-2.5 w-2.5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M16.7 5.3a1 1 0 010 1.4l-8 8a1 1 0 01-1.4 0l-4-4a1 1 0 111.4-1.4L8 12.6l7.3-7.3a1 1 0 011.4 0z" clipRule="evenodd" /></svg>}
                   </span>
                   <span className={`min-w-0 flex-1 truncate ${o.value === '(blank)' ? 'italic text-gray-400' : ''}`}>{o.label}</span>
-                  <span className="shrink-0 tabular-nums text-[11px] text-gray-400 dark:text-gray-500">{formatCount(o.count)}</span>
+                  <span className="shrink-0 tabular-nums text-[11px] text-gray-500 dark:text-gray-400">{formatCount(o.count)}</span>
                 </button>
               )
             })}

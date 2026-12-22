@@ -6,6 +6,9 @@ import { formatCount, formatINR, formatINRCompact } from '../../lib/format'
 import type { Insights } from '../../hooks/useDashboardInsights'
 import { Trend } from './InsightCards'
 
+// A this-month vs last-month line is only worth showing when either month has something.
+const hasData = (v: { now: number; prev: number }) => v.now !== 0 || v.prev !== 0
+
 // Thin upward line (2px, rounded ends) with a small end marker. Emerald = growth.
 function Sparkline({ data }: { data: number[] }) {
   if (data.length < 2) return <div className="h-6 w-[72px]" />
@@ -70,7 +73,7 @@ export function StatTiles({
           type="button"
           onClick={() => stats.loaded && onOpenAssignments()}
           disabled={!stats.loaded}
-          className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
+          className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
         >
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Total Leads</p>
@@ -83,22 +86,22 @@ export function StatTiles({
           <div className="mt-1 flex items-end justify-between gap-2">
             <div>
               <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.loaded ? formatCount(stats.total) : '—'}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+              <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                 {stats.loaded ? `+${formatCount(insights.leadsNew.now)} this month` : ' '}
               </p>
-              {insights.loaded && <p className="mt-0.5 text-[11px] font-medium"><Trend value={insights.leadsNew} prevMonth={insights.prevMonth} /></p>}
+              {insights.loaded && hasData(insights.leadsNew) && <p className="mt-0.5 text-[11px] font-medium"><Trend value={insights.leadsNew} prevMonth={insights.prevMonth} /></p>}
             </div>
-            <div className="hidden sm:block"><Sparkline data={stats.spark} /></div>
+            <div className="hidden 2xl:block"><Sparkline data={stats.spark} /></div>
           </div>
         </button>
 
         {/* Conversion Rate — circular progress ring */}
-        <div className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <div className="h-full rounded-2xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900">
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Conversion Rate</p>
           <div className="mt-1 flex items-center justify-between gap-2">
             <div>
               <p className="text-2xl font-bold text-gray-900 dark:text-gray-100">{stats.loaded ? `${stats.conversion}%` : '—'}</p>
-              <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+              <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
                 {stats.loaded ? `${stats.converted} of ${stats.total} converted` : ' '}
               </p>
             </div>
@@ -112,17 +115,17 @@ export function StatTiles({
           type="button"
           onClick={() => proposalStats.loaded && onOpenPipeline()}
           disabled={!proposalStats.loaded}
-          className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
+          className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
         >
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Pipeline Value</p>
           <p className="mt-1 text-2xl font-bold text-gray-900 dark:text-gray-100" title={proposalStats.loaded ? formatINR(proposalStats.pendingValue) : undefined}>
             {proposalStats.loaded ? formatINRCompact(proposalStats.pendingValue) : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+          <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
             {proposalStats.loaded ? `${proposalStats.pendingCount} open proposal${proposalStats.pendingCount === 1 ? '' : 's'}` : ' '}
           </p>
-          {insights.loaded && (
-            <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+          {insights.loaded && hasData(insights.proposalValueAdded) && (
+            <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
               {formatINRCompact(insights.proposalValueAdded.now)} quoted this month · <Trend value={insights.proposalValueAdded} prevMonth={insights.prevMonth} />
             </p>
           )}
@@ -133,17 +136,17 @@ export function StatTiles({
           type="button"
           onClick={() => proposalStats.loaded && onOpenProposals()}
           disabled={!proposalStats.loaded}
-          className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
+          className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
         >
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Orders Received</p>
           <p className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400" title={proposalStats.loaded ? formatINR(proposalStats.wonValue) : undefined}>
             {proposalStats.loaded ? formatINRCompact(proposalStats.wonValue) : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+          <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
             {proposalStats.loaded ? `${proposalStats.wonCount} won proposal${proposalStats.wonCount === 1 ? '' : 's'}` : ' '}
           </p>
-          {insights.loaded && (
-            <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+          {insights.loaded && hasData(insights.wonValue) && (
+            <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
               {formatINRCompact(insights.wonValue.now)} won this month · <Trend value={insights.wonValue} prevMonth={insights.prevMonth} />
             </p>
           )}
@@ -154,13 +157,13 @@ export function StatTiles({
           type="button"
           onClick={() => proposalStats.loaded && onOpenProposals()}
           disabled={!proposalStats.loaded}
-          className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
+          className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
         >
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Lost Deals</p>
           <p className="mt-1 text-2xl font-bold text-rose-500 dark:text-rose-400">
             {proposalStats.loaded ? String(proposalStats.lostCount) : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400" title={proposalStats.loaded ? formatINR(proposalStats.lostValue) : undefined}>
+          <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400" title={proposalStats.loaded ? formatINR(proposalStats.lostValue) : undefined}>
             {proposalStats.loaded ? `${formatINRCompact(proposalStats.lostValue)} lost value` : ' '}
           </p>
         </button>
@@ -170,13 +173,13 @@ export function StatTiles({
           type="button"
           onClick={() => projectStats.loaded && onOpenProjects()}
           disabled={!projectStats.loaded}
-          className="w-full rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
+          className="flex h-full w-full flex-col items-stretch justify-start rounded-2xl border border-gray-100 bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-md disabled:cursor-default disabled:hover:translate-y-0 disabled:hover:border-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:hover:border-orange-900"
         >
           <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Active Projects</p>
           <p className="mt-1 text-2xl font-bold text-teal-600 dark:text-teal-400">
             {projectStats.loaded ? String(projectStats.active) : '—'}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium text-gray-400 dark:text-gray-400">
+          <p className="mt-0.5 text-[11px] font-medium text-gray-500 dark:text-gray-400">
             {projectStats.loaded
               ? `${projectStats.inProgress} in progress · ${projectStats.notStarted} not started${projectStats.onHold ? ` · ${projectStats.onHold} on hold` : ''}`
               : ' '}

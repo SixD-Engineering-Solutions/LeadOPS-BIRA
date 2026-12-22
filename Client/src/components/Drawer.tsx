@@ -6,20 +6,22 @@ const WIDTHS = { md: 'max-w-[560px]', lg: 'max-w-[680px]' } as const
 
 // A panel that slides in from the right over the page — for looking at one
 // record in full, or filling in a new one, while the list stays where it was
-// behind it. Closes on Esc, a click on the dimmed page, or ✕. `footer` stays
+// behind it. Closes on Esc, ✕ and (unless closeOnBackdrop is off) a click on the dimmed page. `footer` stays
 // pinned at the bottom (e.g. a form's Cancel / Save) while the body scrolls.
-export function Drawer({ label, onClose, header, footer, size = 'lg', children }: {
+export function Drawer({ label, onClose, header, footer, size = 'lg', closeOnBackdrop = true, children }: {
   /** For screen readers: what the panel shows. */
   label: string
   onClose: () => void
   header: ReactNode
   footer?: ReactNode
   size?: keyof typeof WIDTHS
+  /** Forms turn this off so a stray click outside can't throw away what was typed. */
+  closeOnBackdrop?: boolean
   children: ReactNode
 }) {
   useEscapeStack(onClose)
   return createPortal(
-    <div className="fade-in fixed inset-0 z-50 flex justify-end bg-gray-900/30 backdrop-blur-[2px]" onClick={onClose}>
+    <div className="fade-in fixed inset-0 z-50 flex justify-end bg-gray-900/30 backdrop-blur-[2px]" onClick={closeOnBackdrop ? onClose : undefined}>
       <aside
         role="dialog"
         aria-modal="true"

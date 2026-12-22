@@ -51,7 +51,7 @@ function ChartTooltip({ active, payload, label, series, periodLabel, formatValue
 export default function WeeklyLineChart({ title, subtitle, data, xKey, series, height = 300, periodLabel = 'Week of', formatValue = String, onSelect }: Props) {
   const isDark = useTheme() === 'dark'
   const gridColor = isDark ? '#1f2937' : '#f1f5f9'
-  const tickColor = isDark ? '#6b7280' : '#9ca3af'
+  const tickColor = isDark ? '#9ca3af' : '#6b7280'
   const cursorColor = isDark ? '#374151' : '#e5e7eb'
   const dotFill = isDark ? '#111827' : '#fff'
   // Wide enough for the longest formatted tick (e.g. "₹1.2Cr") without
@@ -97,7 +97,7 @@ export default function WeeklyLineChart({ title, subtitle, data, xKey, series, h
             </filter>
           </defs>
           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: tickColor }} axisLine={false} tickLine={false} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: tickColor }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={28} />
           <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: tickColor }} axisLine={false} tickLine={false} width={yAxisWidth} tickFormatter={v => formatValue(Number(v))} />
           <Tooltip cursor={{ stroke: cursorColor, strokeWidth: 1 }} content={<ChartTooltip series={series} periodLabel={periodLabel} formatValue={formatValue} />} />
           {/* gradient fills under each line */}

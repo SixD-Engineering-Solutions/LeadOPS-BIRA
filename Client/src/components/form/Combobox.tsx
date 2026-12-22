@@ -7,7 +7,7 @@ import { sameNameKey } from '../../lib/names'
 // written differently snaps to the existing one when you leave the field, so
 // "Oil and Gas" can't quietly become a second "Oil & Gas"; anything else is
 // shown as "New" before it's saved, and the list offers "Create '…'" for it.
-export function Combobox({ value, onChange, options, placeholder, invalid = false, label, noun = 'value' }: {
+export function Combobox({ value, onChange, options, placeholder, invalid = false, label, noun = 'value', exact = false }: {
   value: string
   onChange: (value: string) => void
   options: string[]
@@ -16,14 +16,17 @@ export function Combobox({ value, onChange, options, placeholder, invalid = fals
   label?: string
   /** "sector", "vertical"… for the "Create new sector" wording. */
   noun?: string
+  /** Match names exactly, so a different spelling or case counts as a new one (clients). */
+  exact?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
   const listId = useId()
 
   const typed = value.trim()
+  const same = (a: string, b: string) => exact ? a.trim() === b.trim() : sameNameKey(a) === sameNameKey(b)
   const key = sameNameKey(typed)
-  const existing = key ? options.find(o => sameNameKey(o) === key) : undefined
+  const existing = key ? options.find(o => same(o, typed)) : undefined
   const terms = typed.toLowerCase().split(/\s+/).filter(Boolean)
   const matches = (terms.length ? options.filter(o => terms.every(t => o.toLowerCase().includes(t) || sameNameKey(o).includes(sameNameKey(t)))) : options).slice(0, 8)
   const items: { label: string; value: string; create?: boolean }[] = [
@@ -80,7 +83,7 @@ export function Combobox({ value, onChange, options, placeholder, invalid = fals
                 ? <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M10 4a1 1 0 011 1v4h4a1 1 0 110 2h-4v4a1 1 0 11-2 0v-4H5a1 1 0 110-2h4V5a1 1 0 011-1z" /></svg>
                 : <span className="w-3.5 shrink-0" />}
               <span className="truncate">{it.label}</span>
-              {!it.create && sameNameKey(it.value) === key && <span className="ml-auto text-[10px] text-gray-400">existing</span>}
+              {!it.create && same(it.value, typed) && <span className="ml-auto text-[10px] text-gray-400">existing</span>}
             </li>
           ))}
         </ul>

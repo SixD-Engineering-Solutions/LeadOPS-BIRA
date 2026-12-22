@@ -151,7 +151,7 @@ export function GlobalSearch({ pages, onNavigate, canOpenLeads = true }: { pages
             placeholder="Search leads, proposals, invoices…"
             className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-14 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-transparent focus:bg-white focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:bg-gray-800 [&::-webkit-search-cancel-button]:hidden"
           />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[10px] font-semibold text-gray-400 md:block dark:border-gray-600 dark:bg-gray-700 dark:text-gray-400">
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-semibold text-gray-600 md:block dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
             {isMac ? '⌘K' : 'Ctrl K'}
           </kbd>
 

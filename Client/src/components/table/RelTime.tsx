@@ -1,6 +1,6 @@
-import { formatRelative, formatDateTime, formatDate, daysFromToday } from '../../lib/relativeTime'
+import { formatRelative, formatDistance, formatDateTime, formatDate, daysFromToday } from '../../lib/relativeTime'
 
-// A timestamp shown as "3 days ago", the exact date and time on hover.
+// A timestamp shown as "yesterday" or "Dec 17", the exact date and time on hover.
 export function RelTime({ ts, empty = '—' }: { ts: string | null | undefined; empty?: string }) {
   if (!ts) return <span className="text-gray-300 dark:text-gray-600">{empty}</span>
   return <time dateTime={ts} title={formatDateTime(ts)} className="whitespace-nowrap">{formatRelative(ts)}</time>
@@ -13,7 +13,7 @@ export function DueDate({ ts, done = false, empty = '—' }: { ts: string | null
   const days = daysFromToday(ts)
   const late = !done && days < 0
   const soon = !done && days >= 0 && days <= 3
-  const hint = done ? null : days === 0 ? 'today' : days < 0 ? `${-days} day${days === -1 ? '' : 's'} overdue` : formatRelative(ts)
+  const hint = done ? null : days === 0 ? 'today' : days < 0 ? `${-days} day${days === -1 ? '' : 's'} overdue` : formatDistance(ts)
   return (
     <span className="whitespace-nowrap" title={formatDateTime(ts)}>
       <span className={late ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-gray-700 dark:text-gray-300'}>{formatDate(ts)}</span>

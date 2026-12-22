@@ -177,7 +177,7 @@ function PipelineTab({ editor, leadStatuses }: { editor: RowEditor; leadStatuses
   return (
     <Card
       title="Pipeline"
-      subtitle={<>Imported from the Pipeline Tracker sheet, plus every lead raised in the app (marked <AppBadge />, kept up to date) · {editor.isAdmin ? 'click a sheet row to edit it' : 'click a sheet row to request a change'}</>}
+      subtitle={<>Sheet rows plus every lead raised in the app (<AppBadge />) · {editor.isAdmin ? 'click a sheet row to edit it' : 'click a sheet row to request a change'}</>}
     >
       <TableToolbar view={view} noun="rows" exportCsv={{ filename: 'tracker-pipeline', columns }} placeholder="Search client, service, owner…">
         <RefreshButton onClick={() => setAttempt(a => a + 1)} busy={loading} />
@@ -191,6 +191,7 @@ function PipelineTab({ editor, leadStatuses }: { editor: RowEditor; leadStatuses
         <>
           <DataGrid
             phoneCards={false}
+            maxHeight="max(320px, calc(100vh - 385px))"
             columns={columns}
             rows={view.rows}
             getKey={r => r.id}
@@ -376,7 +377,7 @@ function InvoicesTab({ editor }: { editor: RowEditor }) {
 
       <Card
         title="Invoice register"
-        subtitle={<>Order-wise invoice and collection detail from the sheet, plus every invoice generated in the app (<AppBadge />, kept up to date as it's paid) · {editor.isAdmin ? 'click a sheet row to edit it' : 'click a sheet row to request a change'}</>}
+        subtitle={<>Sheet invoices plus every invoice raised in the app (<AppBadge />) · {editor.isAdmin ? 'click a sheet row to edit it' : 'click a sheet row to request a change'}</>}
       >
         <TableToolbar view={view} noun="invoices" exportCsv={{ filename: 'tracker-invoices', columns: registerColumns }} placeholder="Search client, invoice, PO, sector…">
           <RefreshButton onClick={() => setAttempt(a => a + 1)} busy={loading} />
@@ -387,6 +388,7 @@ function InvoicesTab({ editor }: { editor: RowEditor }) {
           <>
             <DataGrid
               phoneCards={false}
+              maxHeight="max(320px, calc(100vh - 430px))"
               columns={registerColumns}
               rows={view.rows}
               getKey={r => r.id}

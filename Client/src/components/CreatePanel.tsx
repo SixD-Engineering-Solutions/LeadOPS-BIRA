@@ -5,7 +5,8 @@ import { btn } from '../lib/ui'
 
 // The side panel every "+ New …" button opens: the page's create form, with
 // Cancel / save pinned at the bottom. The form's state lives in the page, so
-// closing the panel half-way keeps what was typed for next time.
+// closing the panel half-way keeps what was typed for next time. A click on
+// the dimmed page does not close it, so a slip while fixing a typo loses nothing.
 export function CreatePanel({ title, subtitle, onClose, onSubmit, saving, submitLabel, savingLabel = 'Saving…', error, children }: {
   title: string
   subtitle?: ReactNode
@@ -23,6 +24,7 @@ export function CreatePanel({ title, subtitle, onClose, onSubmit, saving, submit
       label={title}
       onClose={onClose}
       size="md"
+      closeOnBackdrop={false}
       header={
         <div className="pr-10">
           <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">{title}</h2>

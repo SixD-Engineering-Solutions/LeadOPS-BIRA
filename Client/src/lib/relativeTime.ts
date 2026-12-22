@@ -1,4 +1,4 @@
-// "3 days ago" / "in 2 weeks" for list columns, with the exact date and time
+// "2 h ago" / "yesterday" / "Dec 17" for list columns, with the exact date and time
 // kept for a hover title (see components/table/RelTime). Calendar-based for
 // days ("yesterday", "2 days ago" counts midnights, not 24-hour blocks), so a
 // date-only value like a deadline reads the way people say it.
@@ -6,7 +6,7 @@
 const DAY = 86_400_000
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 
-export function formatRelative(ts: string | number | Date, now = new Date()): string {
+function relative(ts: string | number | Date, now: Date, exactAfterDays: number): string {
   const d = new Date(ts)
   if (Number.isNaN(d.getTime())) return '—'
   const diffMs = d.getTime() - now.getTime()
@@ -23,6 +23,8 @@ export function formatRelative(ts: string | number | Date, now = new Date()): st
   }
   if (days === -1) return 'yesterday'
   if (days === 1) return 'tomorrow'
+  // Further out than a day or two, the date itself says more than "5 days ago".
+  if (Math.abs(days) > exactAfterDays) return formatShortDate(d, now)
 
   const n = Math.abs(days)
   const unit = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
@@ -30,6 +32,18 @@ export function formatRelative(ts: string | number | Date, now = new Date()): st
   if (span) return days < 0 ? `${span} ago` : `in ${span}`
   // Over a year away: the date itself is clearer than "1 year ago".
   return formatDate(d)
+}
+
+/** Minutes, hours, yesterday/tomorrow, then the date: "2 h ago", "yesterday", "Dec 17". */
+export const formatRelative = (ts: string | number | Date, now = new Date()) => relative(ts, now, 2)
+
+/** Same, but keeps counting in days/weeks/months: "in 5 days" (for what's left until a deadline). */
+export const formatDistance = (ts: string | number | Date, now = new Date()) => relative(ts, now, Infinity)
+
+/** "Dec 17", or "Dec 17, 2025" when it isn't this year. */
+export function formatShortDate(ts: string | number | Date, now = new Date()): string {
+  const d = new Date(ts)
+  return d.toLocaleDateString(undefined, d.getFullYear() === now.getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 /** "Oct 9, 2026" */

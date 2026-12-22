@@ -73,7 +73,7 @@ export function MenuSelect({ value, options, onChange, variant, toneOf, busy = f
     : (
       <span className={`inline-flex max-w-full items-center gap-1.5 rounded-lg px-1.5 py-1 text-xs transition ${disabled ? '' : 'group-hover/ms:bg-gray-100 dark:group-hover/ms:bg-gray-800'} ${current ? 'text-gray-700 dark:text-gray-200' : 'text-gray-400 dark:text-gray-500'}`}>
         <Avatar name={current?.label ?? null} />
-        <span className="truncate">{current?.label ?? emptyLabel}</span>
+        <span className="max-w-[130px] truncate" title={current?.label}>{current?.label ?? emptyLabel}</span>
         {!disabled && chevron}
       </span>
     )

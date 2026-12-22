@@ -62,9 +62,8 @@ export function TargetCard({ target, loaded, onOpen }: { target: TargetProgress 
         <p className="text-xs text-gray-500 dark:text-gray-400">{formatLakhs(target.invoiced)} of {formatLakhs(target.target)}</p>
       </div>
       <div className="mt-2"><Bar value={target.invoiced} of={target.target} marker={target.elapsed} /></div>
-      <p className={`mt-1.5 text-[11px] font-medium ${gap >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
+      <p title="The tick on the bar is where an even pace would be today" className={`mt-1.5 text-[11px] font-medium ${gap >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500 dark:text-rose-400'}`}>
         {gap >= 0 ? `Ahead of pace by ${formatLakhs(Math.round(gap * 100) / 100)}` : `Behind pace by ${formatLakhs(Math.round(-gap * 100) / 100)}`}
-        <span className="font-normal text-gray-400"> · the tick is where an even pace would be today</span>
       </p>
       <ul className="mt-4 space-y-2.5">
         {target.sectors.slice(0, 5).map(s => (

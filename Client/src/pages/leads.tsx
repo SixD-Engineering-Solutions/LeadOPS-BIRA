@@ -363,7 +363,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
     views: [
       { id: 'all', label: 'All' },
       ...(currentUserId ? [{ id: 'mine', label: 'Assigned to me', match: (l: Lead) => l.assignedToUserId === currentUserId }] : []),
-      ...(currentUserId ? [{ id: 'handed', label: 'Handed off by me', match: (l: Lead) => l.assignedToUserId !== currentUserId && (l.createdByUserId === currentUserId || l.assignedByUserId === currentUserId) }] : []),
+      ...(currentUserId && !isAdmin ? [{ id: 'handed', label: 'Handed off by me', match: (l: Lead) => l.assignedToUserId !== currentUserId && (l.createdByUserId === currentUserId || l.assignedByUserId === currentUserId) }] : []),
       { id: 'open', label: 'Open', match: l => statusOf(l) !== 'Lost' },
       { id: 'unassigned', label: 'Unassigned', match: l => !l.assignedToUserId && statusOf(l) !== 'Lost' },
       { id: 'lost', label: 'Lost', match: l => statusOf(l) === 'Lost' },
@@ -404,7 +404,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       cell: l => (
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100"><span className="truncate">{l.plant?.client?.clientName ?? l.plant?.plantName ?? '—'}</span><SegmentBadge lead={l} /></p>
-          <p className="truncate text-xs text-gray-500 dark:text-gray-400">{[l.plant?.plantName, l.contact?.contactPersonName ?? 'No contact', [l.plant?.location?.city, l.plant?.location?.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
+          <p className="truncate text-xs text-gray-500 dark:text-gray-400">{[l.plant?.plantName, l.contact?.contactPersonName, [l.plant?.location?.city, l.plant?.location?.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
         </div>
       ),
     },
@@ -412,8 +412,10 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       id: 'classification', header: 'Vertical / Sector',
       cell: l => (
         <>
-          <p className="text-gray-700 dark:text-gray-200">{l.vertical?.verticalName ?? '—'}</p>
-          <p className="text-gray-400 dark:text-gray-500">{l.sector?.sectorName ?? '—'}</p>
+          {l.vertical?.verticalName && <p className="text-gray-700 dark:text-gray-200">{l.vertical.verticalName}</p>}
+          {l.sector?.sectorName
+            ? <p className={l.vertical?.verticalName ? 'text-xs text-gray-500 dark:text-gray-400' : 'text-gray-700 dark:text-gray-200'}>{l.sector.sectorName}</p>
+            : !l.vertical?.verticalName && <span className="text-gray-400 dark:text-gray-500">—</span>}
         </>
       ),
     },
@@ -431,13 +433,14 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
             disabled={!canChange(l)}
             onChange={v => onStatusSelect(l, v)}
           />
-          {l.lostReason && <p className="mt-1 max-w-[180px] truncate text-[11px] text-rose-500 dark:text-rose-400" title={l.lostReason}>Lost: {l.lostReason}</p>}
+          {l.lostReason && <p className="mt-1 max-w-[140px] truncate text-[11px] text-rose-500 dark:text-rose-400" title={l.lostReason}>Lost: {l.lostReason}</p>}
         </>
       ),
     },
     {
       id: 'assigned', header: 'Assigned to',
       cell: l => (
+        <div>
         <MenuSelect
           variant="person"
           label={`Assignee of ${l.plant?.plantName ?? 'lead'}`}
@@ -447,6 +450,8 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
           disabled={!canChange(l)}
           onChange={v => reassign(l.id, v)}
         />
+        {person(l.assignedByUser) && <p className="mt-0.5 truncate pl-2 text-[11px] text-gray-500 dark:text-gray-400">by {person(l.assignedByUser)}</p>}
+        </div>
       ),
     },
     { id: 'assignedBy', header: 'Assigned by', cell: l => <PersonChip name={person(l.assignedByUser)} empty="—" /> },
@@ -496,7 +501,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
         ) : (
           <>
             <DataGrid
-              columns={columns}
+              columns={columns.filter(c => c.id !== 'assignedBy')}
               rows={view.rows}
               getKey={l => l.id}
               view={view}
@@ -556,7 +561,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Client" hint="Suggests existing clients as you type">
-              <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" />
+              <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" exact />
             </Field>
             <Field label="Plant" error={fieldErrors.plantName} hint="Optional — leave blank if there is no separate plant.">
               <input value={form.plantName} onChange={e => { set('plantName')(e); setFieldErrors(p => ({ ...p, plantName: undefined })) }} placeholder="e.g. Bhilai Steel Plant" aria-invalid={!!fieldErrors.plantName || undefined} className={fieldCls(!!fieldErrors.plantName)} />

@@ -215,7 +215,7 @@ export default function Projects({ role }: { role: Role }) {
 
   const columns: Column<Project>[] = [
     {
-      id: 'wo', header: 'Work order', sticky: true, className: 'min-w-[230px] max-w-[300px]',
+      id: 'wo', header: 'Work order', sticky: true, className: 'min-w-[190px] max-w-[260px]',
       cell: p => (
         <div className="min-w-0">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">{p.workOrderNo}</p>

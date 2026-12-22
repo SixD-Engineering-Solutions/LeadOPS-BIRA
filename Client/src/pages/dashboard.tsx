@@ -75,30 +75,6 @@ const PageLoading = () => (
   </div>
 )
 
-// ─── module cards shown in the main area ────────────────────────────────────────
-
-// `action` = the clear call-to-action label. `glow` = the hover border/shadow tint.
-type Module = { key: string; title: string; desc: string; icon: string; action: string; accent: string; glow: string }
-
-const CORE_MODULES: Module[] = [
-  { key: 'lead-gen', title: 'Leads', desc: 'Capture new leads and track the ones assigned to you.', icon: icons.leadGen, action: 'Open', accent: 'from-rose-400 to-orange-400', glow: 'rgba(251,146,60,0.45)' },
-  { key: 'meetings', title: 'Meetings', desc: 'People to meet at expos and on trips, from first intro to follow-up.', icon: icons.meetings, action: 'Open', accent: 'from-sky-400 to-indigo-400', glow: 'rgba(56,189,248,0.45)' },
-  { key: 'proposals', title: 'Proposals', desc: 'Quote value and probability, track to Won or Lost.', icon: icons.proposals, action: 'Open', accent: 'from-violet-400 to-fuchsia-400', glow: 'rgba(167,139,250,0.45)' },
-  { key: 'projects', title: 'Projects', desc: 'Work orders and execution tracking after order.', icon: icons.projects, action: 'Open', accent: 'from-teal-400 to-emerald-400', glow: 'rgba(45,212,191,0.45)' },
-  { key: 'milestones', title: 'Milestones', desc: 'Projects billed in parts: due, achieved and paid.', icon: icons.milestones, action: 'Open', accent: 'from-fuchsia-400 to-violet-400', glow: 'rgba(192,132,252,0.45)' },
-  { key: 'invoices', title: 'Invoices', desc: 'Bill a project and track payments received.', icon: icons.invoices, action: 'Open', accent: 'from-indigo-400 to-blue-400', glow: 'rgba(129,140,248,0.45)' },
-  { key: 'tasks', title: 'Tasks', desc: 'Your follow-ups and to-dos in one place.', icon: icons.tasks, action: 'Open', accent: 'from-amber-400 to-orange-400', glow: 'rgba(251,191,36,0.45)' },
-  { key: 'tracker', title: 'Tracker', desc: 'Imported pipeline and invoice data, at a glance.', icon: icons.tracker, action: 'Open', accent: 'from-lime-400 to-emerald-400', glow: 'rgba(163,230,53,0.45)' },
-  { key: 'reports', title: 'Reports', desc: 'Sales, pipeline and invoicing charts, monthly and quarterly.', icon: icons.reports, action: 'View', accent: 'from-emerald-400 to-teal-400', glow: 'rgba(52,211,153,0.45)' },
-]
-
-// The cards Accounts see (CORE_MODULES keys) — projects to pick up, invoices to raise.
-const ACCOUNTS_MODULE_KEYS = ['projects', 'milestones', 'invoices']
-
-const ADMIN_MODULES: Module[] = [
-  { key: 'team', title: 'Team Management', desc: 'Manage members, roles and permissions.', icon: icons.team, action: 'Manage', accent: 'from-rose-400 to-pink-400', glow: 'rgba(251,113,133,0.45)' },
-]
-
 // ─── component ──────────────────────────────────────────────────────────────────
 
 export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignOut: () => void }) {
@@ -107,10 +83,6 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
   const isAdmin = role === ROLES.admin
   // Accounts pick the work up once a project is completed: they have no sales side.
   const isAccounts = role === ROLES.accounts
-
-  const modules = isAccounts
-    ? CORE_MODULES.filter(m => ACCOUNTS_MODULE_KEYS.includes(m.key))
-    : isAdmin ? [...CORE_MODULES, ...ADMIN_MODULES] : CORE_MODULES
 
   // The menu, grouped by what the work is: winning it, delivering it, and
   // looking back at it. Team and Data clean-up are admin-only (Reports shows
@@ -326,7 +298,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
 
           <TrackerRequestsPanel isAdmin={isAdmin} onOpenTracker={() => openModule({ key: 'tracker', label: 'Tracker' })} />
 
-          <div className="mt-6 grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+          <div className="mt-6 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
             <FollowUpsPanel
               followUps={followUps}
               error={followUpsError}
@@ -352,35 +324,6 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
           </>
           )}
 
-          {/* modules */}
-          <div className="mt-8 mb-3 flex items-center justify-between">
-            <h2 className="text-base font-bold text-gray-900 dark:text-gray-100">Modules</h2>
-            <span className="text-xs text-gray-400 dark:text-gray-400">Demo — select any card</span>
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {modules.map(m => (
-              <button
-                key={m.key}
-                onClick={() => openModule(m)}
-                style={{ '--glow': m.glow } as React.CSSProperties}
-                className="group flex flex-col items-start rounded-2xl border border-gray-100 bg-white p-5 text-left shadow-sm transition-all duration-200
-                  hover:-translate-y-1 hover:border-[color:var(--glow)] hover:shadow-[0_16px_36px_-12px_var(--glow)] dark:border-gray-800 dark:bg-gray-900"
-              >
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br ${m.accent} text-white`}>
-                  <Icon d={m.icon} className="h-5 w-5" />
-                </div>
-                <h3 className="mt-4 text-sm font-bold text-gray-900 dark:text-gray-100">{m.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-gray-400">{m.desc}</p>
-                {/* clear action label */}
-                <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-orange-500">
-                  {m.action}
-                  <svg className="h-3.5 w-3.5 transition group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </span>
-              </button>
-            ))}
-          </div>
         </div>
         )}
         </Suspense>

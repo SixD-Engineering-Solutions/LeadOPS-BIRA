@@ -37,6 +37,16 @@ export function TrackerRequestsPanel({ isAdmin, onOpenTracker }: { isAdmin: bool
   if (error) return <ErrorBanner message={error} onRetry={load} className="mt-6" />
   if (!isAdmin && loaded && requests.length === 0) return null
 
+  // Nothing waiting: one quiet line, not a full card.
+  if (loaded && requests.length === 0) {
+    return (
+      <div className="mt-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-5 py-3 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+        <p className="text-sm"><span className="font-bold text-gray-900 dark:text-gray-100">Tracker change requests</span><span className="text-gray-500 dark:text-gray-400"> · none waiting</span></p>
+        <button type="button" onClick={onOpenTracker} className="shrink-0 text-xs font-semibold text-orange-500 hover:text-orange-600">Open tracker</button>
+      </div>
+    )
+  }
+
   return (
     <div className="mt-6 rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
       <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-gray-800">

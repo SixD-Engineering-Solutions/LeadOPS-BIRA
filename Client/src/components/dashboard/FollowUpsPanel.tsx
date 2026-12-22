@@ -18,7 +18,7 @@ export function FollowUpsPanel({ followUps, error, onRetry, onOpenLead }: {
   const dueNow = followUps.overdue.length + followUps.today.length
 
   return (
-    <div className="h-full rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+    <div className="rounded-2xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
       <div className="border-b border-gray-100 px-5 py-3 dark:border-gray-800">
         <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Follow-ups</h3>
       </div>
