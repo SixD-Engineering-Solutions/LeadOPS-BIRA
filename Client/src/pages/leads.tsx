@@ -12,6 +12,8 @@ import { CreatePanel } from '../components/CreatePanel'
 import { PAGE_CLASS } from '../lib/pageChrome'
 import { Field } from '../components/form/Field'
 import { Combobox } from '../components/form/Combobox'
+import { ScanCard } from '../components/form/ScanCard'
+import type { CardFields } from '../lib/cardParser'
 import Segmented from '../components/Segmented'
 import { SearchSelect } from '../components/form/SearchSelect'
 import { inputCls as fieldCls, focusFirstInvalid } from '../lib/formStyles'
@@ -28,7 +30,7 @@ import { MenuSelect, PersonChip } from '../components/table/MenuSelect'
 import { RowMenu } from '../components/table/RowMenu'
 import { RelTime } from '../components/table/RelTime'
 import { SegmentBadge } from '../components/SegmentBadge'
-import { COUNTRIES, DOMESTIC, isExpoSource, isInternational, normalizeCountry, segmentOf } from '../lib/segment'
+import { COUNTRIES, DOMESTIC, INDIAN_STATES, isExpoSource, isInternational, normalizeCountry, segmentOf } from '../lib/segment'
 
 // Fixed status options.
 const STATUSES = ['Cold call', 'Warm', 'Hot', 'Qualified', 'Follow-up', 'Lost'] as const
@@ -39,7 +41,6 @@ const statusOf = (l: Lead) => l.status?.statusName ?? 'Cold call'
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
 const emptyForm = { plantName: '', clientName: '', website: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
-const INDIAN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry']
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 // Kept in sync with the server's ALLOWED_EXTENSIONS in routes/documents.ts.
 const DOC_EXTENSIONS = ['.pdf', '.xlsx', '.xls', '.csv']
@@ -164,6 +165,12 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
     setFiles(prev => [...prev, ...picked.filter(f => !prev.some(p => p.name === f.name && p.size === f.size))].slice(0, 10))
   }
 
+  // A scanned card fills only the fields still empty, and says how many it filled.
+  function applyCard(card: CardFields): number {
+    const keys = (Object.keys(card) as (keyof CardFields)[]).filter(k => card[k] && !form[k].trim())
+    if (keys.length) setForm(prev => { const next = { ...prev }; for (const k of keys) if (!prev[k].trim()) next[k] = card[k]; return next })
+    return keys.length
+  }
   function resetForm() {
     setForm({ ...emptyForm })
     setMultiContact(false)
@@ -559,6 +566,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
               <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Meetings have their own section and lifecycle, separate from leads.</p>
             </div>
           )}
+          {!editing && <ScanCard onFields={applyCard} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Client" hint="Suggests existing clients as you type">
               <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" exact />

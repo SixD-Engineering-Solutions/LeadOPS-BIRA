@@ -15,6 +15,8 @@ export const isInternational = (l: HasCountry) => {
 /** "Domestic", or the country the lead came from. */
 export const segmentOf = (l: HasCountry): string => (isInternational(l) ? l!.expoCountry!.trim() : DOMESTIC)
 
+export const INDIAN_STATES = ['Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry']
+
 export const COUNTRIES = [
   'India', 'United Arab Emirates', 'Saudi Arabia', 'Oman', 'Qatar', 'Kuwait', 'Bahrain', 'Iraq', 'Iran', 'Israel', 'Jordan', 'Turkey', 'Egypt',
   'Nigeria', 'South Africa', 'Kenya', 'Ghana', 'Algeria', 'Morocco', 'Libya', 'Tanzania',
