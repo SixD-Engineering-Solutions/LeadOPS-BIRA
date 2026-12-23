@@ -12,6 +12,8 @@ import { CreatePanel } from '../components/CreatePanel'
 import { PAGE_CLASS } from '../lib/pageChrome'
 import { Field } from '../components/form/Field'
 import { Combobox } from '../components/form/Combobox'
+import { CONVERT_MEETING_KEY } from '../lib/meetingKeys'
+import type { MeetingConversion } from '../lib/meetingKeys'
 import { ScanCard } from '../components/form/ScanCard'
 import type { CardFields } from '../lib/cardParser'
 import Segmented from '../components/Segmented'
@@ -42,6 +44,14 @@ const statusOf = (l: Lead) => l.status?.statusName ?? 'Cold call'
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
 const emptyForm = { plantName: '', clientName: '', website: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+// The meeting Meetings handed over for conversion, if any (the key is cleared once the page has mounted).
+function readConversion(): MeetingConversion | null {
+  try {
+    const raw = sessionStorage.getItem(CONVERT_MEETING_KEY)
+    return raw ? (JSON.parse(raw) as MeetingConversion) : null
+  } catch { return null }
+}
 // Kept in sync with the server's ALLOWED_EXTENSIONS in routes/documents.ts.
 const DOC_EXTENSIONS = ['.pdf', '.xlsx', '.xls', '.csv']
 type ExtraContact = { name: string; designation: string; department: string; email: string; phone: string }
@@ -54,7 +64,10 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
   const [error, setError] = useState<string | null>(null)
   const [team, setTeam] = useState<EmployeeUser[]>([])
 
-  const [form, setForm] = useState({ ...emptyForm })
+  // A meeting being converted opens the panel already filled from it (see Meetings → Convert to lead).
+  const [conversion, setConversion] = useState<MeetingConversion | null>(readConversion)
+  useEffect(() => { sessionStorage.removeItem(CONVERT_MEETING_KEY) }, [])
+  const [form, setForm] = useState({ ...emptyForm, ...(conversion?.fields ?? {}) })
   // "More than one person contacted" — extra people beyond the main contact.
   const [multiContact, setMultiContact] = useState(false)
   const [extras, setExtras] = useState<ExtraContact[]>([{ ...emptyExtra }])
@@ -64,7 +77,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
   const [fileError, setFileError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [creating, setCreating] = useState(false)
-  const [showCreate, setShowCreate] = useState(false)
+  const [showCreate, setShowCreate] = useState(conversion !== null)
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<'plantName' | 'expoName' | 'expoCountry' | 'contactEmail' | 'lostReason' | 'bmUserId' | 'assignedToName'>>({})
   const lookups = useLookups(showCreate)
@@ -217,6 +230,8 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
   }
   function closePanel() {
     setShowCreate(false)
+    // Backing out of a conversion drops the pre-filled details; the meeting stays as it was.
+    if (conversion) { setConversion(null); resetForm() }
     if (editing) { setEditing(null); resetForm() }
   }
 
@@ -258,6 +273,12 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
     try {
       const { lead } = await api<{ lead: Lead }>('/leads', { method: 'POST', auth: true, body: { ...form, expoCountry: normalizeCountry(form.expoCountry), extraContacts: multiContact ? extras.filter(c => c.name.trim()) : [] } })
       setLeads(prev => [lead, ...prev])
+      // Raised from a meeting: tie the two together so the meeting shows as Converted.
+      let meetingLinked = true
+      if (conversion) {
+        try { await api(`/meetings/${conversion.meetingId}`, { method: 'PATCH', auth: true, body: { leadId: lead.id } }) } catch { meetingLinked = false }
+        setConversion(null)
+      }
       // The lead exists now — attach the chosen documents to it.
       const failed: string[] = []
       for (const f of files) {
@@ -272,7 +293,8 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       setExtraErrors([])
       setFieldErrors({})
       setShowCreate(false)
-      if (!failed.length) toast(`Lead added · ${lead.plant?.plantName ?? 'new lead'}${files.length ? ` · ${files.length} document${files.length > 1 ? 's' : ''} attached` : ''}`, { action: { label: 'View', onClick: () => setSelectedLead(lead) } })
+      if (conversion && !meetingLinked) toast('Lead added, but the meeting could not be marked Converted. Open Meetings and convert it again, or leave it as is.', { tone: 'error' })
+      else if (!failed.length) toast(`${conversion ? 'Meeting converted · ' : ''}Lead added · ${lead.plant?.plantName ?? 'new lead'}${files.length ? ` · ${files.length} document${files.length > 1 ? 's' : ''} attached` : ''}`, { action: { label: 'View', onClick: () => setSelectedLead(lead) } })
     } catch (e) {
       setFormError(e instanceof Error ? e.message : 'Could not create lead.')
     } finally {
@@ -552,7 +574,8 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       )}
       {showCreate && (
         <CreatePanel
-          title={editing ? (editing.plant?.plantName ?? 'Lead') : 'New lead'}
+          title={editing ? (editing.plant?.plantName ?? 'Lead') : conversion ? 'Convert meeting to lead' : 'New lead'}
+          subtitle={conversion ? <>From the meeting with {conversion.label}. Their details are filled in — choose the BM and who it’s assigned to, and add whatever else you know.</> : undefined}
           onClose={closePanel}
           onSubmit={createLead}
           saving={creating}
@@ -560,13 +583,13 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
           savingLabel="Saving…"
           error={formError}
         >
-          {!editing && onNewMeeting && (
+          {!editing && !conversion && onNewMeeting && (
             <div className="mb-4">
               <Segmented label="What are you adding?" size="md" value="lead" options={[{ value: 'lead', label: 'Lead' }, { value: 'meeting', label: 'Meeting' }]} onChange={v => { if (v === 'meeting') { closePanel(); onNewMeeting() } }} />
               <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Meetings have their own section and lifecycle, separate from leads.</p>
             </div>
           )}
-          {!editing && <ScanCard onFields={applyCard} />}
+          {!editing && !conversion && <ScanCard onFields={applyCard} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Client" hint="Suggests existing clients as you type">
               <Combobox value={form.clientName} onChange={v => setForm(p => ({ ...p, clientName: v }))} options={lookups.clients} placeholder="e.g. SAIL" noun="client" exact />

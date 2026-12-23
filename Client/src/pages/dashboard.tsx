@@ -204,18 +204,18 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
       />
 
       {/* ── Main ────────────────────────────────────────────────────────────── */}
-      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-pt-20 overflow-y-auto outline-none">
+      <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 scroll-pt-20 short:scroll-pt-14 overflow-y-auto outline-none">
         {/* top bar: where you are (filled by the page) · search · the page's action, theme, notifications */}
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-3 border-b border-gray-200 bg-white/95 px-4 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 sm:px-6">
+        <header className="sticky top-0 z-40 flex h-16 short:h-12 items-center gap-3 border-b border-gray-200 bg-white/95 px-4 backdrop-blur dark:border-gray-800 dark:bg-gray-900/95 sm:px-6">
           {/* menu button — opens the off-canvas nav on mobile, where the sidebar is hidden */}
-          <button onClick={() => setMobileNavOpen(true)} className="shrink-0 rounded-xl border border-gray-200 bg-white p-2 text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 md:hidden" aria-label="Open menu">
+          <button onClick={() => setMobileNavOpen(true)} className="shrink-0 rounded-xl border border-gray-200 bg-white p-2 text-gray-500 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400 dark:hover:bg-gray-700 desk:hidden" aria-label="Open menu">
             <Icon d={icons.menu} className="h-5 w-5" />
           </button>
-          <div ref={setTitleSlot} className="flex min-w-0 flex-1 items-center md:flex-none md:basis-1/3" />
+          <div ref={setTitleSlot} className="flex min-w-0 flex-1 items-center desk:flex-none desk:basis-1/3" />
           <div className="flex flex-1 justify-center">
             <GlobalSearch pages={navItems} onNavigate={openModule} canOpenLeads={!isAccounts} />
           </div>
-          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 md:basis-1/3">
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3 desk:basis-1/3">
             <div ref={setActionSlot} className="flex items-center" />
             {/* On a phone the light/dark switch lives in the account menu instead, to leave the page name room. */}
             <div className="hidden sm:block"><ThemeToggle /></div>
@@ -229,7 +229,7 @@ export default function Dashboard({ user, onSignOut }: { user: AuthUser; onSignO
         {active === 'lead-gen' || active === 'leads' ? (
           <Leads isAdmin={isAdmin} currentUserId={user.id} onNewMeeting={() => { sessionStorage.setItem(OPEN_NEW_MEETING_KEY, '1'); openModule({ key: 'meetings', label: 'Meetings' }) }} />
         ) : active === 'meetings' ? (
-          <Meetings isAdmin={isAdmin} currentUserId={user.id} />
+          <Meetings isAdmin={isAdmin} currentUserId={user.id} onConvert={() => openModule({ key: 'lead-gen', label: 'Leads' })} />
         ) : active === 'reports' ? (
           <Reports isAdmin={isAdmin} />
         ) : active === 'activity' && isAdmin ? (

@@ -58,7 +58,7 @@ export async function applyMeetingRows(rows: MeetingRow[]): Promise<MeetingsAppl
   const owners = await ownerIdsByFirstName()
   const admin = await prisma.user.findFirst({ where: { role: ROLES.admin, isActive: true }, orderBy: { createdAt: 'asc' }, select: { id: true } })
   if (!admin) throw new SheetError('No active admin to attribute the synced meetings to.')
-  const existing = new Map((await prisma.meeting.findMany({ where: { sheetKey: { in: rows.map(r => r.key) } }, select: { id: true, sheetKey: true, sheetHash: true, deletedAt: true } })).map(m => [m.sheetKey!, m]))
+  const existing = new Map((await prisma.meeting.findMany({ where: { sheetKey: { in: rows.map(r => r.key) } }, select: { id: true, sheetKey: true, sheetHash: true, deletedAt: true, status: true } })).map(m => [m.sheetKey!, m]))
   const out: MeetingsApplied = { rows: rows.length, created: 0, updated: 0, unchanged: 0, unassigned: 0 }
   for (const r of rows) {
     const sheetHash = hashOf(r)
@@ -72,8 +72,8 @@ export async function applyMeetingRows(rows: MeetingRow[]): Promise<MeetingsAppl
     if (!prev) {
       await prisma.meeting.create({ data: { ...fields, sheetKey: r.key, sheetHash, ownerUserId, createdByUserId: admin.id } })
       out.created++
-    } else if (prev.deletedAt || prev.sheetHash === sheetHash) {
-      out.unchanged++ // unchanged in the sheet, or deleted in the app on purpose
+    } else if (prev.deletedAt || prev.status === 'Converted' || prev.sheetHash === sheetHash) {
+      out.unchanged++ // unchanged in the sheet, deleted in the app on purpose, or already a lead
     } else {
       await prisma.meeting.update({ where: { id: prev.id }, data: { ...fields, sheetHash, ...(ownerUserId ? { ownerUserId } : {}) } })
       out.updated++

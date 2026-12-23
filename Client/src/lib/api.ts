@@ -468,6 +468,8 @@ export type Meeting = {
   nextActionDate: string | null
   ownerUserId: string | null
   owner?: { id: string; userName: string | null; email: string } | null
+  // Set once the meeting has been converted into a lead.
+  leadId: string | null
   createdByUserId: string
   createdAt: string
   updatedAt: string

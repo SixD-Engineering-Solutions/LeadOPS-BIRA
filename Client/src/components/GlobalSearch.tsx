@@ -125,14 +125,14 @@ export function GlobalSearch({ pages, onNavigate, canOpenLeads = true }: { pages
         type="button"
         onClick={() => { setMobileOpen(true); requestAnimationFrame(() => input.current?.focus()) }}
         aria-label="Search"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 md:hidden dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
+        className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-500 hover:bg-gray-50 desk:hidden dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400"
       >
         <SearchIcon />
       </button>
 
       <div
         ref={box}
-        className={`${mobileOpen ? 'absolute inset-x-0 top-0 z-10 flex h-16 items-center bg-white px-3 dark:bg-gray-900' : 'hidden'} md:relative md:flex md:h-auto md:w-full md:max-w-md md:bg-transparent md:px-0`}
+        className={`${mobileOpen ? 'absolute inset-x-0 top-0 z-10 flex h-16 short:h-12 items-center bg-white px-3 dark:bg-gray-900' : 'hidden'} desk:relative desk:flex desk:h-auto desk:w-full desk:max-w-md desk:bg-transparent desk:px-0`}
       >
         <div className="relative w-full">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"><SearchIcon /></span>
@@ -151,7 +151,7 @@ export function GlobalSearch({ pages, onNavigate, canOpenLeads = true }: { pages
             placeholder="Search leads, proposals, invoices…"
             className="w-full rounded-xl border border-gray-200 bg-gray-50 py-2 pl-9 pr-14 text-sm text-gray-800 outline-none placeholder:text-gray-400 focus:border-transparent focus:bg-white focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 dark:focus:bg-gray-800 [&::-webkit-search-cancel-button]:hidden"
           />
-          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-semibold text-gray-600 md:block dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
+          <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-gray-200 bg-white px-1.5 py-0.5 font-sans text-[11px] font-semibold text-gray-600 desk:block dark:border-gray-600 dark:bg-gray-700 dark:text-gray-300">
             {isMac ? '⌘K' : 'Ctrl K'}
           </kbd>
 
@@ -184,7 +184,7 @@ export function GlobalSearch({ pages, onNavigate, canOpenLeads = true }: { pages
           )}
         </div>
         {mobileOpen && (
-          <button type="button" onClick={close} className="ml-2 shrink-0 text-sm font-medium text-gray-500 md:hidden dark:text-gray-400">Cancel</button>
+          <button type="button" onClick={close} className="ml-2 shrink-0 text-sm font-medium text-gray-500 desk:hidden dark:text-gray-400">Cancel</button>
         )}
       </div>
 

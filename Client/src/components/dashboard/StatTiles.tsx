@@ -66,7 +66,7 @@ export function StatTiles({
       {leadStatsError && <ErrorBanner message={leadStatsError} onRetry={onRetryLeadStats} className="mb-4" />}
       {proposalStatsError && <ErrorBanner message={proposalStatsError} onRetry={onRetryProposalStats} className="mb-4" />}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 short:grid-cols-3 lg:grid-cols-3 xl:grid-cols-6">
         {/* Total Leads — upward sparkline. Click to see who each lead is
             assigned to (admin), or the details of your own leads (employee). */}
         <button

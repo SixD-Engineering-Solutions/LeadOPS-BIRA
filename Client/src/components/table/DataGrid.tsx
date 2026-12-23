@@ -1,7 +1,7 @@
 import { Fragment } from 'react'
 import type { ReactNode } from 'react'
 import type { TableView } from '../../lib/useTableView'
-import { useIsPhone } from '../../lib/useMediaQuery'
+import { useIsPhone, useIsShort } from '../../lib/useMediaQuery'
 
 export type Column<T> = {
   id: string
@@ -65,6 +65,8 @@ export function DataGrid<T>({ columns, rows, getKey, view, onRowClick, isRowClic
 }) {
   const colCount = columns.length + (actions ? 1 : 0)
   const isPhone = useIsPhone()
+  // On a short screen (a phone on its side) the table grows with the page; a box with its own scrollbar would leave a sliver to read.
+  const short = useIsShort()
 
   if (isPhone && phoneCards) {
     return <PhoneCards {...{ columns, rows, getKey, view, onRowClick, isRowClickable, rowClassName, rowLabel, actions, expandedKey, renderExpanded, empty }} />
@@ -73,7 +75,7 @@ export function DataGrid<T>({ columns, rows, getKey, view, onRowClick, isRowClic
   return (
     // `isolate`: the pinned header/column layers stay inside the table, so they
     // never draw over the app's top bar, sidebar or overlays.
-    <div className="isolate overflow-auto overscroll-x-contain" style={{ maxHeight }}>
+    <div className="relative isolate overflow-auto overscroll-x-contain" style={{ maxHeight: short ? undefined : maxHeight }}>
       <table className="w-full border-separate border-spacing-0 text-sm" style={{ minWidth }}>
         <thead>
           <tr>

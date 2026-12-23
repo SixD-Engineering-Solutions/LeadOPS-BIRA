@@ -61,13 +61,13 @@ export function DashboardSidebar({
     <>
       {/* Backdrop — mobile only, closes the off-canvas nav on tap. */}
       {mobileNavOpen && (
-        <div onClick={onCloseMobileNav} className="fixed inset-0 z-[45] bg-black/40 md:hidden" aria-hidden="true" />
+        <div onClick={onCloseMobileNav} className="fixed inset-0 z-[45] bg-black/40 desk:hidden" aria-hidden="true" />
       )}
       <aside
         aria-label="Main navigation"
         className={`fixed inset-y-0 left-0 z-50 flex shrink-0 flex-col border-r border-gray-200 bg-white transition-transform duration-200 dark:border-gray-800 dark:bg-gray-900
-          md:static md:z-auto md:transition-[width]
-          ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} md:translate-x-0
+          desk:static desk:z-auto desk:transition-[width]
+          ${mobileNavOpen ? 'translate-x-0' : '-translate-x-full'} desk:translate-x-0
           ${narrow ? 'w-[72px]' : 'w-60'}`}
       >
         {/* logo + fold */}
@@ -80,12 +80,12 @@ export function DashboardSidebar({
               onClick={onToggleCollapsed}
               aria-label="Collapse sidebar"
               title="Collapse sidebar"
-              className="ml-auto hidden rounded-lg p-1.5 text-gray-400 outline-none transition hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-orange-300 md:block dark:hover:bg-gray-800 dark:hover:text-gray-200"
+              className="ml-auto hidden rounded-lg p-1.5 text-gray-400 outline-none transition hover:bg-gray-100 hover:text-gray-700 focus-visible:ring-2 focus-visible:ring-orange-300 desk:block dark:hover:bg-gray-800 dark:hover:text-gray-200"
             >
               <Icon d={icons.chevronLeft} className="h-4 w-4" />
             </button>
           )}
-          <button onClick={onCloseMobileNav} className="ml-auto rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 md:hidden dark:hover:bg-gray-800 dark:hover:text-gray-300" aria-label="Close menu">
+          <button onClick={onCloseMobileNav} className="ml-auto rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 desk:hidden dark:hover:bg-gray-800 dark:hover:text-gray-300" aria-label="Close menu">
             <Icon d={icons.close} className="h-5 w-5" />
           </button>
         </div>
@@ -134,7 +134,7 @@ export function DashboardSidebar({
         </nav>
 
         {/* fold toggle — desktop only */}
-        {narrow && <div className="hidden shrink-0 px-2 pb-1 md:block">
+        {narrow && <div className="hidden shrink-0 px-2 pb-1 desk:block">
           <button
             type="button"
             onClick={onToggleCollapsed}

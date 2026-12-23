@@ -305,6 +305,7 @@ model Lead {
   projects         Project[]
   documents        Document[]
   extraContacts    LeadContact[]
+  meetings         Meeting[]
 
   @@index([plantId])
   @@index([assignedToUserId])
@@ -839,6 +840,9 @@ model Meeting {
   notes           String?
   nextAction      String?   @map("next_action")
   nextActionDate  DateTime? @map("next_action_date")
+  // Set when the meeting was converted into a lead; the lead then follows the normal lead lifecycle.
+  leadId          String?   @map("lead_id")
+  lead            Lead?     @relation(fields: [leadId], references: [id])
   ownerUserId     String?   @map("owner_user_id")
   owner           User?     @relation("MeetingOwner", fields: [ownerUserId], references: [id])
   // Set only on a meeting the sheet sync created: the person identified by event + company + name, and the row as last applied.
@@ -852,6 +856,7 @@ model Meeting {
 
   @@index([ownerUserId])
   @@index([status])
+  @@index([leadId])
   @@index([deletedAt])
   @@map("meetings")
 }

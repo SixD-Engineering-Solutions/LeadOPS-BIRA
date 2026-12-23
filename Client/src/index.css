@@ -15,6 +15,13 @@ html {
    not just OS preference, so the button actually controls it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Screen shapes. A phone held on its side is wide (844px) but only ~390px tall,
+   so width alone would give it the full desktop sidebar and leave little room
+   for the page. `desk` is a screen wide AND tall enough for the permanent
+   sidebar; `short` is a screen too short for a roomy top bar. */
+@custom-variant desk (@media (min-width: 48rem) and (min-height: 30rem));
+@custom-variant short (@media (max-height: 29.99rem));
+
 /* Tell the browser which theme is active so its own UI — the open list of a
    <select>, date pickers, scrollbars — is drawn to match. */
 html { color-scheme: light; }
@@ -50,6 +57,12 @@ tr:focus-within .row-actions,
    is tapped (and don't zoom back out), so form fields use 16px there. */
 @media (max-width: 639px) {
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px; }
+}
+
+/* Touch screens: the small 28px icon buttons (refresh, row menu, pager, calendar
+   arrows) are hard to hit with a finger, so they grow to 40px there. */
+@media (pointer: coarse) {
+  button.h-7.w-7 { min-width: 2.5rem; min-height: 2.5rem; }
 }
 
 /* Menus and the side panel ease in rather than popping. */

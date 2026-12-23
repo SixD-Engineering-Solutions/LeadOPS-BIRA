@@ -13,7 +13,10 @@ import { sendError } from '../utils/errors'
 const router = Router()
 router.use(authenticate)
 
-export const MEETING_STATUSES = ['Identified', 'Intro sent', 'Scheduled', 'Done', 'Follow-up', 'Closed', 'Not available', 'Cancelled'] as const
+export const MEETING_STATUSES = ['Identified', 'Intro sent', 'Scheduled', 'Done', 'Follow-up', 'Closed', 'Not available', 'Cancelled', 'Converted'] as const
+
+// 'Converted' is set only by converting the meeting into a lead (PATCH with a leadId); from then on the lead carries the lifecycle.
+export const CONVERTED = 'Converted'
 export const MEETING_TYPES = ['Booth visit', 'In-person', 'Call / message', 'Virtual call'] as const
 
 const meetingInclude = {
@@ -84,6 +87,10 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     return
   }
   const d = parse.data
+  if (d.status === CONVERTED) {
+    sendError(res, 400, 'A meeting becomes Converted by converting it into a lead.')
+    return
+  }
   const admin = await isAdmin(req.userId)
   // Employees own what they create; only an admin can hand one to someone else.
   const ownerUserId = admin ? (d.ownerUserId ?? req.userId!) : req.userId!
@@ -130,6 +137,24 @@ router.patch('/:id', async (req: AuthRequest, res: Response): Promise<void> => {
   const existing = await prisma.meeting.findFirst({ where: { id: String(req.params.id), ...visibleWhere(admin, req.userId) } })
   if (!existing) {
     sendError(res, 404, 'Meeting not found.')
+    return
+  }
+  // Converting: the lead was just raised from this meeting — link it and close the meeting's own lifecycle.
+  const leadId = typeof req.body?.leadId === 'string' ? req.body.leadId : null
+  if (leadId) {
+    if (existing.status === CONVERTED) { sendError(res, 409, 'This meeting has already been converted into a lead.'); return }
+    const lead = await prisma.lead.findFirst({
+      where: { id: leadId, deletedAt: null, ...(admin ? {} : { OR: [{ createdByUserId: req.userId }, { assignedToUserId: req.userId }, { assignedByUserId: req.userId }] }) },
+      select: { id: true },
+    })
+    if (!lead) { sendError(res, 404, 'Lead not found.'); return }
+    const converted = await prisma.meeting.update({ where: { id: existing.id }, data: { leadId: lead.id, status: CONVERTED }, include: meetingInclude })
+    res.json({ meeting: converted })
+    return
+  }
+  // A converted meeting is finished as a meeting, and nothing else can mark one converted.
+  if (parse.data.status !== undefined && parse.data.status !== existing.status && (parse.data.status === CONVERTED || existing.status === CONVERTED)) {
+    sendError(res, 400, existing.status === CONVERTED ? 'This meeting is now a lead — follow it up there.' : 'A meeting becomes Converted by converting it into a lead.')
     return
   }
   const { ownerUserId, ...rest } = parse.data

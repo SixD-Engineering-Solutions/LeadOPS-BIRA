@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
-import type { Meeting, EmployeeUser } from '../lib/api'
+import type { Meeting, EmployeeUser, Lead } from '../lib/api'
 import { isAssignableRole } from '../lib/roles'
-import { MEETING_STATUSES, MEETING_TYPES, meetingStatusStyle, isMeetingOpen, isMeetingUpcoming } from '../lib/meetingDisplay'
+import { MEETING_STATUSES, MEETING_TYPES, CONVERT_ACTION, meetingStatusStyle, isMeetingOpen, isMeetingUpcoming } from '../lib/meetingDisplay'
+import LeadDetailModal from '../components/LeadDetailModal'
 import { ErrorBanner } from '../components/ErrorBanner'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader, NewButton } from '../components/PageHeader'
@@ -20,11 +21,12 @@ import { useConfirm } from '../lib/useConfirm'
 import { DataGrid } from '../components/table/DataGrid'
 import type { Column } from '../components/table/DataGrid'
 import { TableToolbar, TableFooter, NoMatches, RefreshButton } from '../components/table/TableToolbar'
-import { MenuSelect, PersonChip } from '../components/table/MenuSelect'
+import { MenuSelect, PersonChip, StatusBadge } from '../components/table/MenuSelect'
 import { RowMenu } from '../components/table/RowMenu'
 import { DueDate } from '../components/table/RelTime'
 import Segmented from '../components/Segmented'
-import { OPEN_NEW_MEETING_KEY } from '../lib/meetingKeys'
+import { OPEN_NEW_MEETING_KEY, CONVERT_MEETING_KEY } from '../lib/meetingKeys'
+import type { MeetingConversion } from '../lib/meetingKeys'
 import { btn } from '../lib/ui'
 
 type SyncStatus = { enabled: boolean; everyMinutes: number; lastSuccess: { finishedAt: string | null; message: string | null } | null }
@@ -44,7 +46,7 @@ const emptyForm = {
 }
 type FormKey = 'personName' | 'company' | 'email'
 
-export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?: boolean; currentUserId?: string }) {
+export default function Meetings({ isAdmin = false, currentUserId, onConvert }: { isAdmin?: boolean; currentUserId?: string; onConvert?: () => void }) {
   const [meetings, setMeetings] = useState<Meeting[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -58,6 +60,7 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
   const [formError, setFormError] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors<FormKey>>({})
   const [confirmDialog, confirm] = useConfirm()
+  const [openLead, setOpenLead] = useState<Lead | null>(null)
 
   useEffect(() => { sessionStorage.removeItem(OPEN_NEW_MEETING_KEY) }, [])
 
@@ -165,6 +168,27 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
     }
   }
 
+  // Turning a meeting into a lead: the New lead form opens filled from the meeting, and the
+  // meeting is marked Converted once that lead is saved (see Leads). From then on the lead
+  // follows the normal lead lifecycle.
+  function convert(m: Meeting) {
+    if (!onConvert) return
+    const remark = [m.eventName && `Met at ${m.eventName}`, m.notes].filter(Boolean).join(' — ')
+    const job: MeetingConversion = {
+      meetingId: m.id,
+      label: `${m.personName} · ${m.company}`,
+      fields: { clientName: m.company, city: m.city ?? '', country: m.country ?? '', contactName: m.personName, contactDesignation: m.designation ?? '', contactEmail: m.email ?? '', contactNumber: m.phone ?? '', remark },
+    }
+    sessionStorage.setItem(CONVERT_MEETING_KEY, JSON.stringify(job))
+    onConvert()
+  }
+  function viewLead(m: Meeting) {
+    if (!m.leadId) return
+    api<{ lead: Lead }>(`/leads/${m.leadId}`, { auth: true })
+      .then(({ lead }) => setOpenLead(lead))
+      .catch(() => toast('That lead is no longer available to you.', { tone: 'error' }))
+  }
+
   async function remove(m: Meeting) {
     const ok = await confirm({ title: 'Delete this meeting?', message: <>“{m.personName} · {m.company}” is removed. This can’t be undone.</>, confirmLabel: 'Delete meeting', danger: true })
     if (!ok) return
@@ -189,6 +213,7 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
       { id: 'upcoming', label: 'Upcoming', match: isMeetingUpcoming },
       { id: 'followup', label: 'Follow-up', match: m => m.status === 'Follow-up' },
       { id: 'done', label: 'Done', match: m => m.status === 'Done' },
+      { id: 'converted', label: 'Converted', match: m => m.status === 'Converted' },
       { id: 'all', label: 'All' },
     ],
     filters: [
@@ -208,6 +233,9 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
     defaultSort: { id: 'when', dir: 'asc' },
   })
 
+  // The status menu: the lifecycle, with the way into a lead right after Follow-up where it's easy to see.
+  const statusMenu: string[] = MEETING_STATUSES.filter(s => s !== 'Converted').flatMap(s => (s === 'Follow-up' && onConvert ? [s, CONVERT_ACTION] : [s]))
+
   const columns: Column<Meeting>[] = [
     {
       id: 'person', header: 'Person', sticky: true, className: 'min-w-[220px] max-w-[320px]',
@@ -223,7 +251,14 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
     { id: 'when', header: 'When', cell: m => <DueDate ts={m.scheduledAt} done={!isMeetingOpen(m) || m.status === 'Done'} /> },
     {
       id: 'status', header: 'Status',
-      cell: m => <MenuSelect variant="pill" label={`Status of ${m.personName}`} value={m.status} options={MEETING_STATUSES.map(s => ({ value: s, label: s }))} toneOf={meetingStatusStyle} busy={savingId === m.id} onChange={v => changeStatus(m.id, v)} />,
+      cell: m => m.status === 'Converted' ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge label="Converted to lead" tone={meetingStatusStyle('Converted')} />
+          {m.leadId && <button type="button" onClick={e => { e.stopPropagation(); viewLead(m) }} className="text-xs font-semibold text-orange-600 underline-offset-2 hover:underline dark:text-orange-300">Open lead</button>}
+        </div>
+      ) : (
+        <MenuSelect variant="pill" label={`Status of ${m.personName}`} value={m.status} options={statusMenu.map(s => ({ value: s, label: s }))} toneOf={meetingStatusStyle} busy={savingId === m.id} onChange={v => (v === CONVERT_ACTION ? convert(m) : changeStatus(m.id, v))} />
+      ),
     },
     { id: 'next', header: 'Next step', className: 'min-w-[200px] max-w-[300px]', cell: m => (m.nextAction || m.nextActionDate) ? (
         <div className="min-w-0">
@@ -264,6 +299,7 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
               onRowClick={openEdit}
               actions={m => <RowMenu label={m.personName} actions={[
                 { label: 'Edit meeting', onSelect: () => openEdit(m) },
+                ...(m.status === 'Converted' ? (m.leadId ? [{ label: 'Open lead', onSelect: () => viewLead(m) }] : []) : onConvert ? [{ label: 'Convert to lead', onSelect: () => convert(m) }] : []),
                 { label: 'Delete meeting', danger: true, disabled: savingId === m.id, onSelect: () => remove(m) },
               ]} />}
               empty={<NoMatches noun="meetings" onClear={view.clearFilters} />}
@@ -274,6 +310,7 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
         )}
       </div>
       {confirmDialog}
+      {openLead && <LeadDetailModal lead={openLead} onClose={() => setOpenLead(null)} />}
 
       {showForm && (
         <CreatePanel
@@ -328,7 +365,7 @@ export default function Meetings({ isAdmin = false, currentUserId }: { isAdmin?:
             </Field>
 
             <Field label="Status">
-              <SearchSelect value={form.status} onChange={v => setForm(p => ({ ...p, status: v }))} options={MEETING_STATUSES.map(s => ({ value: s, label: s }))} label="Status" />
+              <SearchSelect value={form.status} onChange={v => setForm(p => ({ ...p, status: v }))} options={MEETING_STATUSES.filter(s => s !== 'Converted' || editing?.status === 'Converted').map(s => ({ value: s, label: s }))} label="Status" />
             </Field>
             {isAdmin ? (
               <Field label="Owner">

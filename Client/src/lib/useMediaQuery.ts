@@ -14,5 +14,8 @@ export function useMediaQuery(query: string): boolean {
   )
 }
 
+/** A phone held on its side: wide, but not much taller than a few rows. */
+export const useIsShort = () => useMediaQuery('(max-height: 479px)')
+
 /** Below Tailwind's `sm` breakpoint (640px) — a phone held upright. */
 export const useIsPhone = () => useMediaQuery('(max-width: 639px)')
