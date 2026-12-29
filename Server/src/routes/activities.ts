@@ -15,6 +15,7 @@ const ACTIVITY_TYPES = ['Call', 'Visit', 'Meeting', 'Mail', 'Proposal'] as const
 
 const activityInclude = {
   user: { select: { id: true, userName: true, email: true } },
+  contact: { select: { id: true, contactPersonName: true, designation: true, department: true } },
   lead: { select: { id: true, expoCountry: true, expoName: true, plant: { select: { id: true, plantName: true, client: { select: { id: true, clientName: true } } } } } },
 } as const
 
@@ -78,6 +79,8 @@ const createSchema = z.object({
   activityDate: z.coerce.date().optional(),
   notes: z.string().optional(),
   nextActionDate: z.coerce.date().nullable().optional(),
+  // Who it was with — must be one of the lead's own contacts.
+  contactId: z.string().min(1).nullable().optional(),
 })
 
 router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
@@ -93,6 +96,16 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     sendError(res, 404, 'Lead not found.')
     return
   }
+  if (d.contactId) {
+    const onLead = await prisma.lead.findFirst({
+      where: { id: d.leadId, OR: [{ contactId: d.contactId }, { extraContacts: { some: { contactId: d.contactId } } }] },
+      select: { id: true },
+    })
+    if (!onLead) {
+      sendError(res, 400, 'That person isn’t a contact on this lead.')
+      return
+    }
+  }
   try {
     const activity = await prisma.activity.create({
       data: {
@@ -102,6 +115,7 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
         activityDate: d.activityDate ?? new Date(),
         notes: d.notes?.trim() || null,
         nextActionDate: d.nextActionDate ?? null,
+        contactId: d.contactId ?? null,
       },
       include: activityInclude,
     })

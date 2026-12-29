@@ -11,9 +11,16 @@ const empty = () => ({ activityType: 'Call' as ActivityType, activityDate: today
 // Logging a call / visit / meeting against a lead — collapsed to one button
 // until it's wanted, so the timeline under it stays the focus. A next action
 // date turns into a follow-up reminder on the dashboard.
-export function LogActivityForm({ leadId, onLogged }: { leadId: string; onLogged: () => void }) {
+export type ContactOption = { id: string; name: string; detail: string }
+
+export function LogActivityForm({ leadId, contacts = [], onLogged }: { leadId: string; contacts?: ContactOption[]; onLogged: () => void }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(empty)
+  // Which person it was with: asked only when the lead has more than one
+  // contact, and the primary contact is pre-selected. '' = not specified.
+  const [picked, setPicked] = useState<string | null>(null)
+  const askContact = contacts.length > 1
+  const contactId = picked ?? contacts[0]?.id ?? ''
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -31,9 +38,11 @@ export function LogActivityForm({ leadId, onLogged }: { leadId: string; onLogged
           activityDate: form.activityDate,
           notes: form.notes.trim() || undefined,
           nextActionDate: form.nextActionDate || undefined,
+          contactId: askContact && contactId ? contactId : undefined,
         },
       })
       setForm(empty())
+      setPicked(null)
       setOpen(false)
       onLogged()
     } catch (e) {
@@ -70,6 +79,15 @@ export function LogActivityForm({ leadId, onLogged }: { leadId: string; onLogged
           Date
           <DatePicker value={form.activityDate} onChange={v => setForm({ ...form, activityDate: v })} />
         </label>
+        {askContact && (
+          <label className={`${label} col-span-2`}>
+            With
+            <select value={contactId} onChange={e => setPicked(e.target.value)} className={inputCls}>
+              {contacts.map(c => <option key={c.id} value={c.id}>{c.detail ? `${c.name} — ${c.detail}` : c.name}</option>)}
+              <option value="">Not specified</option>
+            </select>
+          </label>
+        )}
         <label className={`${label} col-span-2`}>
           Notes
           <textarea value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="What happened — one point per line" rows={3} className={`${inputCls} resize-none`} />

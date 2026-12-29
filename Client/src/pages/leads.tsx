@@ -42,7 +42,7 @@ const person = (u?: { userName: string | null; email: string } | null) => (u ? u
 const statusOf = (l: Lead) => l.status?.statusName ?? 'Cold call'
 
 const inputCls = 'w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-transparent focus:ring-2 focus:ring-orange-300 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100'
-const emptyForm = { plantName: '', clientName: '', website: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
+const emptyForm = { plantName: '', clientName: '', website: '', city: '', state: '', country: '', contactName: '', contactDesignation: '', contactDepartment: '', contactEmail: '', contactNumber: '', contactLinkedin: '', verticalName: '', sectorName: '', sourceName: '', expoName: '', expoCountry: '', serviceTypeName: '', bmUserId: '', assignedToName: '', remark: '', statusName: 'Cold call', lostReason: '' }
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 // The meeting Meetings handed over for conversion, if any (the key is cleared once the page has mounted).
@@ -54,8 +54,8 @@ function readConversion(): MeetingConversion | null {
 }
 // Kept in sync with the server's ALLOWED_EXTENSIONS in routes/documents.ts.
 const DOC_EXTENSIONS = ['.pdf', '.xlsx', '.xls', '.csv']
-type ExtraContact = { name: string; designation: string; department: string; email: string; phone: string }
-const emptyExtra: ExtraContact = { name: '', designation: '', department: '', email: '', phone: '' }
+type ExtraContact = { name: string; designation: string; department: string; email: string; phone: string; linkedin: string }
+const emptyExtra: ExtraContact = { name: '', designation: '', department: '', email: '', phone: '', linkedin: '' }
 const MAX_EXTRA_CONTACTS = 10
 
 export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: { isAdmin?: boolean; currentUserId?: string; onNewMeeting?: () => void }) {
@@ -200,7 +200,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
   }
   // Opens the panel filled with the lead's current values so a mistake can be fixed.
   function openEdit(lead: Lead) {
-    const others = (lead.extraContacts ?? []).map(x => ({ name: x.contact.contactPersonName ?? '', designation: x.contact.designation ?? '', department: x.contact.department ?? '', email: x.contact.mailId ?? '', phone: x.contact.contactPersonNumber ?? '' }))
+    const others = (lead.extraContacts ?? []).map(x => ({ name: x.contact.contactPersonName ?? '', designation: x.contact.designation ?? '', department: x.contact.department ?? '', email: x.contact.mailId ?? '', phone: x.contact.contactPersonNumber ?? '', linkedin: x.contact.linkedinUrl ?? '' }))
     resetForm()
     setForm({
       ...emptyForm,
@@ -215,6 +215,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
       contactDepartment: lead.contact?.department ?? '',
       contactEmail: lead.contact?.mailId ?? '',
       contactNumber: lead.contact?.contactPersonNumber ?? '',
+      contactLinkedin: lead.contact?.linkedinUrl ?? '',
       verticalName: lead.vertical?.verticalName ?? '',
       sectorName: lead.sector?.sectorName ?? '',
       sourceName: lead.source?.sourceName ?? '',
@@ -245,8 +246,8 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
         method: 'PATCH', auth: true,
         body: {
           plantName: form.plantName, clientName: form.clientName, website: form.website, city: form.city, state: form.state, country: form.country,
-          contactName: form.contactName, contactDesignation: form.contactDesignation, contactDepartment: form.contactDepartment, contactEmail: form.contactEmail, contactNumber: form.contactNumber,
-          extraContacts: multiContact ? extras.filter(c => c.name.trim() || c.email.trim() || c.phone.trim()) : [],
+          contactName: form.contactName, contactDesignation: form.contactDesignation, contactDepartment: form.contactDepartment, contactEmail: form.contactEmail, contactNumber: form.contactNumber, contactLinkedin: form.contactLinkedin,
+          extraContacts: multiContact ? extras.filter(c => c.name.trim() || c.email.trim() || c.phone.trim() || c.linkedin.trim()) : [],
           verticalName: form.verticalName, sectorName: form.sectorName, sourceName: form.sourceName, expoName: form.expoName, expoCountry: normalizeCountry(form.expoCountry), serviceTypeName: form.serviceTypeName,
           remark: form.remark.trim() ? form.remark : null,
         },
@@ -620,6 +621,7 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
               />
             </Field>
             {field('Contact phone', 'contactNumber', 'e.g. 98765 43210', '', 'tel')}
+            {field('Contact LinkedIn', 'contactLinkedin', 'linkedin.com/in/name or username', 'sm:col-span-2')}
             <div className="sm:col-span-2">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
                 <input type="checkbox" checked={multiContact} onChange={e => setMultiContact(e.target.checked)} className="h-4 w-4 accent-orange-400" />
@@ -650,6 +652,9 @@ export default function Leads({ isAdmin = false, currentUserId, onNewMeeting }: 
                         </Field>
                         <Field label="Phone">
                           <input type="tel" value={c.phone} onChange={e => setExtra(i, 'phone', e.target.value)} placeholder="e.g. 98765 43210" className={fieldCls(false)} />
+                        </Field>
+                        <Field label="LinkedIn" className="sm:col-span-2">
+                          <input value={c.linkedin} onChange={e => setExtra(i, 'linkedin', e.target.value)} placeholder="linkedin.com/in/name or username" className={fieldCls(false)} />
                         </Field>
                       </div>
                     </div>

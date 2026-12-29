@@ -6,6 +6,7 @@ import { DetailSection } from './leadDetail/shared'
 import { LeadDocumentsSection } from './leadDetail/LeadDocumentsSection'
 import { LeadProposalsSection } from './leadDetail/LeadProposalsSection'
 import { LogActivityForm } from './leadDetail/LeadActivitySection'
+import type { ContactOption } from './leadDetail/LeadActivitySection'
 import { LeadTimeline } from './leadDetail/LeadTimeline'
 import { buildTimeline, nextFollowUp, proposalTone, projectTone } from './leadDetail/leadTimelineData'
 import { useLeadRecords } from './leadDetail/useLeadRecords'
@@ -36,6 +37,10 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
   const collected = records.invoices.reduce((s, i) => s + i.payments.reduce((p, x) => p + x.amountReceived, 0), 0)
   const outstanding = Math.max(0, invoiced - collected)
   const events = buildTimeline(lead, records)
+  // The people on this lead, primary first — who a call or visit can be logged with.
+  const contactOptions: ContactOption[] = [lead.contact, ...(lead.extraContacts ?? []).map(e => e.contact)]
+    .filter((c): c is NonNullable<typeof c> => !!c)
+    .map(c => ({ id: c.id, name: c.contactPersonName, detail: [c.designation, c.department].filter(Boolean).join(', ') }))
   const clientName = lead.plant?.client?.clientName
   const place = [lead.plant?.plantName, lead.plant?.location?.city, lead.contact?.contactPersonName].filter(Boolean).join(' · ')
 
@@ -118,7 +123,7 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
       <div className="px-6 py-5">
         {tab === 'timeline' && (
           <>
-            <LogActivityForm leadId={lead.id} onLogged={reload} />
+            <LogActivityForm leadId={lead.id} contacts={contactOptions} onLogged={reload} />
             {error ? <ErrorBanner message={error} onRetry={reload} />
               : loading ? <SkeletonRows rows={4} compact />
               : <LeadTimeline events={events} followUp={nextFollowUp(records)} />}
@@ -145,6 +150,7 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
               <DetailRow label="Department" value={lead.contact?.department} />
               <DetailRow label="Email" value={lead.contact?.mailId} href={lead.contact?.mailId ? `mailto:${lead.contact.mailId}` : undefined} />
               <DetailRow label="Phone" value={lead.contact?.contactPersonNumber} href={lead.contact?.contactPersonNumber ? `tel:${lead.contact.contactPersonNumber.replace(/\s/g, '')}` : undefined} />
+              <DetailRow label="LinkedIn" value={shortLinkedin(lead.contact?.linkedinUrl)} href={lead.contact?.linkedinUrl ?? undefined} newTab />
               <DetailRow label="Alternate phone" value={lead.contact?.alternateNumber} />
               {!lead.contact && <p className="text-xs text-gray-400">No contact person recorded.</p>}
             </DetailSection>
@@ -156,6 +162,7 @@ export default function LeadDetailModal({ lead, onClose }: { lead: Lead; onClose
                 <DetailRow label="Department" value={c.department} />
                 <DetailRow label="Email" value={c.mailId} href={c.mailId ? `mailto:${c.mailId}` : undefined} />
                 <DetailRow label="Phone" value={c.contactPersonNumber} href={c.contactPersonNumber ? `tel:${c.contactPersonNumber.replace(/\s/g, '')}` : undefined} />
+                <DetailRow label="LinkedIn" value={shortLinkedin(c.linkedinUrl)} href={c.linkedinUrl ?? undefined} newTab />
               </DetailSection>
             ))}
 
@@ -262,6 +269,9 @@ function BulletNote({ label, value }: { label: string; value?: string | null }) 
     </div>
   )
 }
+
+// "https://www.linkedin.com/in/jane-doe/" → "linkedin.com/in/jane-doe"
+const shortLinkedin = (url?: string | null) => url?.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 
 function DetailRow({ label, value, href, newTab }: { label: string; value?: string | null; href?: string; newTab?: boolean }) {
   if (!value) return null

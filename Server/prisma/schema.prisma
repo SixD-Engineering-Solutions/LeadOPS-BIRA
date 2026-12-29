@@ -160,12 +160,14 @@ model Contact {
   contactPersonNumber String?  @map("contact_person_number")
   alternateNumber     String?  @map("alternate_number")
   mailId              String?  @map("mail_id")
+  linkedinUrl         String?  @map("linkedin_url")
   isPrimaryContact    Boolean  @default(false) @map("is_primary_contact")
   createdAt           DateTime @default(now()) @map("created_at")
   updatedAt           DateTime @updatedAt @map("updated_at")
 
   leads      Lead[]
   leadLinks  LeadContact[]
+  activities Activity[]
 
   @@index([plantId])
   @@map("contacts")
@@ -352,11 +354,15 @@ model Activity {
   notes          String?
   nextActionDate DateTime? @map("next_action_date")
   dueNotifiedAt  DateTime? @map("due_notified_at")
+  // Which of the lead's contacts this was with (optional).
+  contactId      String?   @map("contact_id")
+  contact        Contact?  @relation(fields: [contactId], references: [id], onDelete: SetNull)
   createdAt      DateTime  @default(now()) @map("created_at")
   updatedAt      DateTime  @updatedAt @map("updated_at")
 
   @@index([leadId])
   @@index([nextActionDate])
+  @@index([contactId])
   @@map("activities")
 }
 

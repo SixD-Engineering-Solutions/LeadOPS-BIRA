@@ -38,7 +38,9 @@ export function buildTimeline(lead: Lead, r: LeadRecords): TimelineEvent[] {
   for (const a of r.activities) {
     events.push({
       id: `act-${a.id}`, at: a.activityDate, kind: 'activity',
-      title: a.activityType === 'Mail' ? 'Mail sent' : `${a.activityType} logged`,
+      title: a.contact
+        ? (a.activityType === 'Mail' ? <>Mail sent to <strong className="font-semibold">{a.contact.contactPersonName}</strong></> : <>{a.activityType} logged with <strong className="font-semibold">{a.contact.contactPersonName}</strong></>)
+        : a.activityType === 'Mail' ? 'Mail sent' : `${a.activityType} logged`,
       body: lines(a.notes).length > 0 && <ul className="list-disc space-y-0.5 pl-4">{lines(a.notes).map((l, i) => <li key={i}>{l}</li>)}</ul>,
       meta: [who(a.user) && `by ${who(a.user)}`, a.nextActionDate && `next action ${formatDate(a.nextActionDate)}`].filter(Boolean).join(' · '),
     })

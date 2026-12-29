@@ -13,6 +13,7 @@ import { logActivity, leadSnapshot, leadLabel } from '../utils/auditLog'
 import { sendError } from '../utils/errors'
 import { findSameName } from '../utils/names'
 import { normalizeWebsite, WEBSITE_INVALID } from '../utils/website'
+import { normalizeLinkedin, LINKEDIN_HELP } from '../utils/linkedin'
 
 const router = Router()
 // Accounts work from the project onwards; the sales side isn't theirs.
@@ -26,9 +27,9 @@ const leadInclude = {
   source: { select: { id: true, sourceName: true } },
   serviceType: { select: { id: true, serviceTypeName: true } },
   event: { select: { id: true, eventName: true } },
-  contact: { select: { id: true, contactPersonName: true, designation: true, department: true, contactPersonNumber: true, alternateNumber: true, mailId: true, isPrimaryContact: true } },
+  contact: { select: { id: true, contactPersonName: true, designation: true, department: true, contactPersonNumber: true, alternateNumber: true, mailId: true, linkedinUrl: true, isPrimaryContact: true } },
   // Further people contacted, beyond the primary one above.
-  extraContacts: { orderBy: { createdAt: 'asc' as const }, select: { contact: { select: { id: true, contactPersonName: true, designation: true, department: true, contactPersonNumber: true, alternateNumber: true, mailId: true } } } },
+  extraContacts: { orderBy: { createdAt: 'asc' as const }, select: { contact: { select: { id: true, contactPersonName: true, designation: true, department: true, contactPersonNumber: true, alternateNumber: true, mailId: true, linkedinUrl: true } } } },
   assignedToUser: { select: { id: true, userName: true, email: true } },
   assignedByUser: { select: { id: true, userName: true, email: true } },
   bmUser: { select: { id: true, userName: true, email: true } },
@@ -117,17 +118,18 @@ async function forePlant(name: string, locationId: string | null, clientId: stri
   }
   return prisma.plant.create({ data: { plantName: name, locationId, clientId } })
 }
-async function foreContact(name: string, plantId: string, email: string | null, phone: string | null, designation: string | null = null, department: string | null = null) {
+async function foreContact(name: string, plantId: string, email: string | null, phone: string | null, designation: string | null = null, department: string | null = null, linkedin: string | null = null) {
   const existing = await prisma.contact.findFirst({ where: { plantId, contactPersonName: ci(name) } })
   if (existing) {
-    const data: { mailId?: string; contactPersonNumber?: string; designation?: string; department?: string } = {}
+    const data: { mailId?: string; contactPersonNumber?: string; designation?: string; department?: string; linkedinUrl?: string } = {}
+    if (linkedin && !existing.linkedinUrl) data.linkedinUrl = linkedin
     if (designation && !existing.designation) data.designation = designation
     if (department && !existing.department) data.department = department
     if (email && !existing.mailId) data.mailId = email
     if (phone && !existing.contactPersonNumber) data.contactPersonNumber = phone
     return Object.keys(data).length ? prisma.contact.update({ where: { id: existing.id }, data }) : existing
   }
-  return prisma.contact.create({ data: { plantId, contactPersonName: name, designation, department, mailId: email, contactPersonNumber: phone } })
+  return prisma.contact.create({ data: { plantId, contactPersonName: name, designation, department, mailId: email, contactPersonNumber: phone, linkedinUrl: linkedin } })
 }
 // Vertical / sector / source / service type: reuse an active one whose name is
 // this one written any way ("Oil and Gas" = "Oil & Gas" = "oil & gas"), so a
@@ -187,6 +189,7 @@ const createSchema = z.object({
   contactDepartment: z.string().optional(),
   contactEmail: z.string().email('Contact email must be a valid email address.').optional().or(z.literal('')),
   contactNumber: z.string().optional(),
+  contactLinkedin: z.string().optional(),
   // More people contacted at the same plant — each needs a name.
   extraContacts: z.array(z.object({
     name: z.string(),
@@ -194,6 +197,7 @@ const createSchema = z.object({
     department: z.string().optional(),
     email: z.string().email('Contact email must be a valid email address.').optional().or(z.literal('')),
     phone: z.string().optional(),
+    linkedin: z.string().optional(),
   })).max(10, 'At most 10 additional contacts.').optional(),
   verticalName: z.string().optional(),
   sectorName: z.string().optional(),
@@ -237,9 +241,13 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     sendError(res, 400, 'Enter the city along with the state and country.')
     return
   }
-  const extras = (d.extraContacts ?? []).filter(c => clean(c.name) || clean(c.email) || clean(c.phone))
+  const extras = (d.extraContacts ?? []).filter(c => clean(c.name) || clean(c.email) || clean(c.phone) || clean(c.linkedin))
   if (extras.some(c => !clean(c.name))) {
     sendError(res, 400, 'Enter a name for every additional contact.')
+    return
+  }
+  if ([d.contactLinkedin, ...extras.map(c => c.linkedin)].some(v => normalizeLinkedin(v) === null)) {
+    sendError(res, 400, LINKEDIN_HELP)
     return
   }
   if (!clean(d.plantName) && !clean(d.clientName)) {
@@ -282,12 +290,12 @@ router.post('/', async (req: AuthRequest, res: Response): Promise<void> => {
     // A blank website never wipes the one already saved for an existing client.
     if (client && website && client.website !== website) client = await prisma.client.update({ where: { id: client.id }, data: { website } })
     const plant = await forePlant(clean(d.plantName) || clean(d.clientName), location?.id ?? null, client?.id ?? null)
-    const contact = clean(d.contactName) ? await foreContact(clean(d.contactName), plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null) : null
+    const contact = clean(d.contactName) ? await foreContact(clean(d.contactName), plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null, normalizeLinkedin(d.contactLinkedin) || null) : null
     // Each extra person is found-or-created like the primary; the same person
     // listed twice (or also as the primary) is only linked once.
     const extraIds = new Set<string>()
     for (const c of extras) {
-      const person = await foreContact(clean(c.name), plant.id, clean(c.email) || null, clean(c.phone) || null, clean(c.designation) || null, clean(c.department) || null)
+      const person = await foreContact(clean(c.name), plant.id, clean(c.email) || null, clean(c.phone) || null, clean(c.designation) || null, clean(c.department) || null, normalizeLinkedin(c.linkedin) || null)
       if (person.id !== contact?.id) extraIds.add(person.id)
     }
     const vertical = clean(d.verticalName) ? await foreVertical(clean(d.verticalName)) : null
@@ -358,12 +366,14 @@ const updateSchema = z.object({
   contactDepartment: z.string().optional(),
   contactEmail: z.string().email('Contact email must be a valid email address.').optional().or(z.literal('')),
   contactNumber: z.string().optional(),
+  contactLinkedin: z.string().optional(),
   extraContacts: z.array(z.object({
     name: z.string(),
     designation: z.string().optional(),
     department: z.string().optional(),
     email: z.string().email('Contact email must be a valid email address.').optional().or(z.literal('')),
     phone: z.string().optional(),
+    linkedin: z.string().optional(),
   })).max(10, 'At most 10 additional contacts.').optional(),
   verticalName: z.string().optional(),
   sectorName: z.string().optional(),
@@ -380,8 +390,9 @@ type LeadUpdate = z.infer<typeof updateSchema>
 // or city, or the same contact's email/phone/designation/department, updates that record.
 // Returns an error message, or null.
 async function applyDetailEdits(existing: { plantId: string; contactId: string | null; sourceId: string | null; expoName: string | null; expoCountry: string | null }, d: LeadUpdate, data: Prisma.LeadUncheckedUpdateInput): Promise<string | null> {
-  const extras = d.extraContacts?.filter(c => clean(c.name) || clean(c.email) || clean(c.phone))
+  const extras = d.extraContacts?.filter(c => clean(c.name) || clean(c.email) || clean(c.phone) || clean(c.linkedin))
   if (extras?.some(c => !clean(c.name))) return 'Enter a name for every additional contact.'
+  if ([d.contactLinkedin, ...(extras ?? []).map(c => c.linkedin)].some(v => normalizeLinkedin(v) === null)) return LINKEDIN_HELP
 
   let plant = await prisma.plant.findUniqueOrThrow({ where: { id: existing.plantId } })
   const clientId = d.clientName === undefined ? undefined : clean(d.clientName) ? (await foreClient(clean(d.clientName))).id : null
@@ -427,7 +438,7 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
     }
   }
 
-  const contactFields = d.contactName !== undefined || d.contactDesignation !== undefined || d.contactDepartment !== undefined || d.contactEmail !== undefined || d.contactNumber !== undefined
+  const contactFields = d.contactName !== undefined || d.contactDesignation !== undefined || d.contactDepartment !== undefined || d.contactEmail !== undefined || d.contactNumber !== undefined || d.contactLinkedin !== undefined
   let primaryId = existing.contactId
   if (contactFields) {
     const current = existing.contactId ? await prisma.contact.findUnique({ where: { id: existing.contactId } }) : null
@@ -441,10 +452,11 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
         ...(d.contactDepartment !== undefined && { department: clean(d.contactDepartment) || null }),
         ...(d.contactEmail !== undefined && { mailId: clean(d.contactEmail) || null }),
         ...(d.contactNumber !== undefined && { contactPersonNumber: clean(d.contactNumber) || null }),
+        ...(d.contactLinkedin !== undefined && { linkedinUrl: normalizeLinkedin(d.contactLinkedin) || null }),
       }
       if (Object.keys(patch).length) await prisma.contact.update({ where: { id: current.id }, data: patch })
     } else {
-      const person = await foreContact(name, plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null)
+      const person = await foreContact(name, plant.id, clean(d.contactEmail) || null, clean(d.contactNumber) || null, clean(d.contactDesignation) || null, clean(d.contactDepartment) || null, normalizeLinkedin(d.contactLinkedin) || null)
       primaryId = person.id
     }
     data.contactId = primaryId
@@ -453,7 +465,7 @@ async function applyDetailEdits(existing: { plantId: string; contactId: string |
   if (extras) {
     const ids = new Set<string>()
     for (const c of extras) {
-      const person = await foreContact(clean(c.name), plant.id, clean(c.email) || null, clean(c.phone) || null, clean(c.designation) || null, clean(c.department) || null)
+      const person = await foreContact(clean(c.name), plant.id, clean(c.email) || null, clean(c.phone) || null, clean(c.designation) || null, clean(c.department) || null, normalizeLinkedin(c.linkedin) || null)
       if (person.id !== primaryId) ids.add(person.id)
     }
     data.extraContacts = { deleteMany: {}, create: [...ids].map(contactId => ({ contactId })) }
